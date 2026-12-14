@@ -1849,7 +1849,7 @@ button{
       <div class="dm-toolbar">
         <label>Tool
           <select id="dmTool" onchange="dmSetTool(this.value)">
-            <option value="pen">✏️ Pen</option>
+            <option value="brush">🖌️ Brush</option>
             <option value="eraser">🧽 Eraser</option>
             <option value="line">／ Line</option>
             <option value="rect">▱ Rectangle</option>
@@ -8024,7 +8024,7 @@ start().then(() => {
       <script>
 
 /* PATCH: Separate Draw & Sketch module logic. Uses existing IndexedDB settings store. */
-let dmCanvas=null,dmCtx=null,dmTool='pen',dmDrawing=false,dmStart=null,dmLast=null;
+let dmCanvas=null,dmCtx=null,dmTool='brush',dmDrawing=false,dmStart=null,dmLast=null;
 let dmUndoStack=[],dmRedoStack=[],dmActiveId=null,dmShapeBase=null,dmResizeObserver=null,dmCanvasReady=false;
 const DM_PREFIX='drawing:',DM_HISTORY_LIMIT=20;
 function dmStatus(message){const el=document.getElementById('dmStatus');if(el)el.textContent=message;}
@@ -8034,7 +8034,7 @@ function openDrawModule(){
   const back=document.getElementById('writingBackbar');
   if(dashboard)dashboard.hidden=true;if(writing)writing.hidden=true;if(back)back.hidden=true;
   const section=document.getElementById('drawModuleWorkspace');if(section)section.hidden=false;
-  dmInitCanvas();dmRenderList();window.scrollTo({top:0,behavior:'smooth'});
+  dmInitCanvas();dmSetTool(document.getElementById('dmTool')?.value||'brush');dmRenderList();window.scrollTo({top:0,behavior:'smooth'});
 }
 function closeDrawModule(){
   const section=document.getElementById('drawModuleWorkspace');if(section)section.hidden=true;
@@ -8060,7 +8060,8 @@ function dmInitCanvas(){
   requestAnimationFrame(()=>{if(!document.getElementById('drawModuleWorkspace').hidden)resize();});
   if(typeof ResizeObserver!=='undefined'){dmResizeObserver=new ResizeObserver(()=>{if(!document.getElementById('drawModuleWorkspace').hidden)resize();});dmResizeObserver.observe(dmCanvas);}
   else window.addEventListener('resize',()=>{if(!document.getElementById('drawModuleWorkspace').hidden)resize();});
-  dmCanvas.addEventListener('pointerdown',dmPointerDown);
+  dmCanvas.style.touchAction='none';
+  dmCanvas.addEventListener('pointerdown',dmPointerDown,{passive:false});
   dmCanvas.addEventListener('pointermove',dmPointerMove);
   dmCanvas.addEventListener('pointerup',dmPointerUp);
   dmCanvas.addEventListener('pointercancel',dmPointerUp);
@@ -8072,11 +8073,11 @@ function dmSnapshot(){return dmCanvas.toDataURL('image/png');}
 function dmPushUndo(){if(!dmCanvas)return;dmUndoStack.push(dmSnapshot());if(dmUndoStack.length>DM_HISTORY_LIMIT)dmUndoStack.shift();dmRedoStack=[];}
 function dmRestore(data,done){if(!data||!dmCanvas)return;const image=new Image();image.onload=()=>{const r=dmCanvas.getBoundingClientRect();dmCtx.save();dmCtx.setTransform(1,0,0,1,0,0);dmCtx.clearRect(0,0,dmCanvas.width,dmCanvas.height);dmCtx.fillStyle='#fff';dmCtx.fillRect(0,0,dmCanvas.width,dmCanvas.height);dmCtx.drawImage(image,0,0,dmCanvas.width,dmCanvas.height);dmCtx.restore();const dpr=dmCanvas.width/(r.width||1);dmCtx.setTransform(dpr,0,0,dpr,0,0);dmCtx.lineCap='round';dmCtx.lineJoin='round';if(done)done();};image.src=data;}
 function dmSetTool(tool){dmTool=tool;const c=document.getElementById('dmCanvas');if(c)c.style.cursor=tool==='text'?'text':tool==='eraser'?'cell':'crosshair';}
-function dmStyle(){dmCtx.lineWidth=Number(document.getElementById('dmSize').value)||4;dmCtx.strokeStyle=dmTool==='eraser'?'#ffffff':document.getElementById('dmColor').value;dmCtx.fillStyle=document.getElementById('dmColor').value;dmCtx.lineCap='round';dmCtx.lineJoin='round';}
+function dmStyle(){const size=Number(document.getElementById('dmSize').value)||4;dmCtx.globalCompositeOperation='source-over';dmCtx.globalAlpha=1;dmCtx.lineWidth=dmTool==='eraser'?Math.max(18,size*3):size;dmCtx.strokeStyle=dmTool==='eraser'?'#ffffff':document.getElementById('dmColor').value;dmCtx.fillStyle=document.getElementById('dmColor').value;dmCtx.lineCap='round';dmCtx.lineJoin='round';}
 function dmPointerDown(event){if(!dmCanvas||document.getElementById('drawModuleWorkspace').hidden)return;event.preventDefault();dmCanvas.setPointerCapture?.(event.pointerId);const p=dmPoint(event);dmDrawing=true;dmStart=p;dmLast=p;dmStyle();
   if(dmTool==='text'){dmDrawing=false;const text=prompt('Enter text to place on the drawing:');if(text){dmPushUndo();dmCtx.save();dmCtx.font=Math.max(14,(Number(document.getElementById('dmSize').value)||4)*4)+'px Georgia,serif';dmCtx.fillStyle=document.getElementById('dmColor').value;dmCtx.fillText(text,p.x,p.y);dmCtx.restore();dmStatus('Text added.');}return;}
   if(['line','rect','ellipse'].includes(dmTool)){dmShapeBase=dmSnapshot();return;}
-  dmCtx.beginPath();dmCtx.moveTo(p.x,p.y);dmCtx.lineTo(p.x+.1,p.y+.1);dmCtx.stroke();dmStatus(dmTool==='eraser'?'Erasing…':'Drawing…');
+  dmCtx.beginPath();dmCtx.moveTo(p.x,p.y);dmCtx.lineTo(p.x+.1,p.y+.1);dmCtx.stroke();dmStatus(dmTool==='eraser'?'Erasing with a wide, solid eraser…':'Drawing with brush…');
 }
 function dmPointerMove(event){if(!dmDrawing||!dmCanvas)return;event.preventDefault();const p=dmPoint(event);dmStyle();if(['line','rect','ellipse'].includes(dmTool)){dmRestore(dmShapeBase,()=>{dmStyle();dmCtx.beginPath();if(dmTool==='line'){dmCtx.moveTo(dmStart.x,dmStart.y);dmCtx.lineTo(p.x,p.y);dmCtx.stroke();}else if(dmTool==='rect'){dmCtx.strokeRect(dmStart.x,dmStart.y,p.x-dmStart.x,p.y-dmStart.y);}else{dmCtx.ellipse((dmStart.x+p.x)/2,(dmStart.y+p.y)/2,Math.abs(p.x-dmStart.x)/2,Math.abs(p.y-dmStart.y)/2,0,0,Math.PI*2);dmCtx.stroke();}});}
   else{dmCtx.beginPath();dmCtx.moveTo(dmLast.x,dmLast.y);dmCtx.lineTo(p.x,p.y);dmCtx.stroke();}dmLast=p;
@@ -8084,7 +8085,7 @@ function dmPointerMove(event){if(!dmDrawing||!dmCanvas)return;event.preventDefau
 function dmPointerUp(event){if(!dmDrawing)return;dmDrawing=false;try{if(event&&dmCanvas.hasPointerCapture?.(event.pointerId))dmCanvas.releasePointerCapture(event.pointerId);}catch(_){}if(['line','rect','ellipse'].includes(dmTool)){const p=event?dmPoint(event):dmLast;dmRestore(dmShapeBase,()=>{dmStyle();dmCtx.beginPath();if(dmTool==='line'){dmCtx.moveTo(dmStart.x,dmStart.y);dmCtx.lineTo(p.x,p.y);dmCtx.stroke();}else if(dmTool==='rect')dmCtx.strokeRect(dmStart.x,dmStart.y,p.x-dmStart.x,p.y-dmStart.y);else{dmCtx.ellipse((dmStart.x+p.x)/2,(dmStart.y+p.y)/2,Math.abs(p.x-dmStart.x)/2,Math.abs(p.y-dmStart.y)/2,0,0,Math.PI*2);dmCtx.stroke();}});dmShapeBase=null;}dmPushUndo();dmStatus('Drawing updated.');}
 function dmUndo(){if(dmUndoStack.length<2){dmStatus('Nothing to undo.');return;}dmRedoStack.push(dmUndoStack.pop());dmRestore(dmUndoStack[dmUndoStack.length-1]);dmStatus('Undo complete.');}
 function dmRedo(){if(!dmRedoStack.length){dmStatus('Nothing to redo.');return;}const next=dmRedoStack.pop();dmUndoStack.push(next);dmRestore(next);dmStatus('Redo complete.');}
-function dmClear(){if(!dmCanvas||!confirm('Clear the entire drawing canvas?'))return;const r=dmCanvas.getBoundingClientRect();dmCtx.clearRect(0,0,r.width,r.height);dmCtx.fillStyle='#fff';dmCtx.fillRect(0,0,r.width,r.height);dmPushUndo();dmStatus('Canvas cleared.');}
+function dmClear(){if(!dmCanvas||!confirm('Clear the entire drawing canvas?'))return;dmCtx.globalCompositeOperation='source-over';dmCtx.globalAlpha=1;const r=dmCanvas.getBoundingClientRect();dmCtx.clearRect(0,0,r.width,r.height);dmCtx.fillStyle='#fff';dmCtx.fillRect(0,0,r.width,r.height);dmPushUndo();dmStatus('Canvas cleared.');}
 function exportModuleDrawing(){if(!dmCanvas)return;const a=document.createElement('a');const title=(document.getElementById('drawTitle').value||'my-sketch').trim().replace(/[^a-z0-9_-]+/gi,'-').replace(/^-+|-+$/g,'')||'my-sketch';a.href=dmCanvas.toDataURL('image/png');a.download=title+'.png';a.click();dmStatus('PNG export started.');}
 async function saveModuleDrawing(){try{if(!dmCanvas)return;const title=(document.getElementById('drawTitle').value||'Untitled sketch').trim().slice(0,100);const id=dmActiveId||('sketch-'+Date.now()+'-'+Math.random().toString(36).slice(2,7));const record={key:DM_PREFIX+id,drawingId:id,title,image:dmCanvas.toDataURL('image/png'),updatedAt:new Date().toISOString()};await put('settings',record);dmActiveId=id;document.getElementById('drawTitle').value=title;dmStatus('Saved on this device.');await dmRenderList();}catch(error){console.error(error);dmStatus('Could not save. Please check available device storage.');alert('Could not save this drawing. The device may be low on storage. You can still export it as PNG.');}}
 async function dmRenderList(){const host=document.getElementById('dmDrawingList');if(!host)return;host.replaceChildren();try{const rows=(await getAll('settings')).filter(x=>x&&typeof x.key==='string'&&x.key.startsWith(DM_PREFIX)).sort((a,b)=>(b.updatedAt||'').localeCompare(a.updatedAt||''));if(!rows.length){host.textContent='No saved drawings yet.';return;}rows.forEach(row=>{const card=document.createElement('article');card.className='dm-drawing-card';const img=document.createElement('img');img.src=row.image;img.alt='Preview of '+(row.title||'untitled sketch');img.loading='lazy';const title=document.createElement('strong');title.textContent=row.title||'Untitled sketch';const date=document.createElement('small');date.textContent=row.updatedAt?new Date(row.updatedAt).toLocaleString():'Saved drawing';const actions=document.createElement('div');actions.className='dm-card-actions';const open=document.createElement('button');open.type='button';open.textContent='Open';open.onclick=()=>dmOpenSaved(row);const del=document.createElement('button');del.type='button';del.textContent='Delete';del.onclick=async()=>{if(!confirm('Delete “'+(row.title||'Untitled sketch')+'”?'))return;try{await deleteRecord('settings',row.key);if(dmActiveId===row.drawingId){dmActiveId=null;document.getElementById('drawTitle').value='';}await dmRenderList();dmStatus('Drawing deleted.');}catch(e){dmStatus('Could not delete drawing.');}};actions.append(open,del);card.append(img,title,date,actions);host.append(card);});}catch(error){console.error(error);host.textContent='Could not load saved drawings.';}}

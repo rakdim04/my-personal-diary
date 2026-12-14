@@ -1635,6 +1635,44 @@ button{
 .dm-note{font-size:12px;color:#80664d}
 @media(max-width:520px){#drawModuleWorkspace{width:calc(100% - 12px);padding:10px;margin:8px auto 24px}.dm-header h2{font-size:18px}.dm-canvas-frame{height:55vh;min-height:300px}.dm-savebar>*{width:100%}}
 
+/* Draw & Sketch: expanded drawing-first layout */
+#drawModuleWorkspace{
+  width:calc(100% - 16px);
+  max-width:1600px;
+  margin:8px auto 24px;
+  padding:12px;
+}
+#drawModuleWorkspace .dm-header{margin-bottom:8px}
+#drawModuleWorkspace .dm-savebar{margin-bottom:8px;gap:8px}
+#drawModuleWorkspace .dm-toolbar{margin-bottom:6px;gap:7px}
+#drawModuleWorkspace #dmStatus{margin:4px 2px 8px}
+#drawModuleWorkspace .dm-canvas-frame{
+  height:78vh;
+  min-height:520px;
+  max-height:1000px;
+  width:100%;
+  border-width:2px;
+}
+#drawModuleWorkspace .dm-library-header{margin-top:12px}
+#drawModuleWorkspace .dm-drawing-list{grid-template-columns:repeat(auto-fill,minmax(125px,1fr))}
+@media(max-width:700px){
+  #drawModuleWorkspace{width:100%;margin:0 auto 16px;padding:8px;border-radius:12px}
+  #drawModuleWorkspace .dm-header{gap:6px}
+  #drawModuleWorkspace .dm-header h2{font-size:17px}
+  #drawModuleWorkspace .dm-savebar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px}
+  #drawModuleWorkspace #drawTitle{grid-column:1/-1;width:100%;min-width:0}
+  #drawModuleWorkspace .dm-savebar button{padding:8px 9px;font-size:12px}
+  #drawModuleWorkspace .dm-toolbar{gap:6px;padding:5px 0}
+  #drawModuleWorkspace .dm-toolbar label{font-size:12px}
+  #drawModuleWorkspace .dm-toolbar button{padding:7px 9px;font-size:12px}
+  #drawModuleWorkspace .dm-canvas-frame{height:70vh;min-height:440px;max-height:none}
+}
+@media(max-width:380px){
+  #drawModuleWorkspace .dm-savebar{grid-template-columns:1fr 1fr}
+  #drawModuleWorkspace .dm-savebar button{width:100%}
+  #drawModuleWorkspace .dm-canvas-frame{height:68vh;min-height:400px}
+}
+
 /* =========================================================
    MODULE SHELF — folder-style home screen
 ========================================================= */

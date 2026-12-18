@@ -9,15 +9,26 @@ function put(x){return new Promise((ok,no)=>{let r=db.transaction(STORE,"readwri
 function del(id){return new Promise((ok,no)=>{let r=db.transaction(STORE,"readwrite").objectStore(STORE).delete(id);r.onsuccess=ok;r.onerror=()=>no(r.error)})}
 function addMonths(s,n){let [y,m,d]=s.split("-").map(Number),dt=new Date(y,m-1+n,1);dt.setDate(Math.min(d,new Date(dt.getFullYear(),dt.getMonth()+1,0).getDate()));return dt.getFullYear()+"-"+String(dt.getMonth()+1).padStart(2,"0")+"-"+String(dt.getDate()).padStart(2,"0")}
 function nextDate(r){if(r.repeat==="weekly"){let d=new Date(r.due+"T12:00:00");d.setDate(d.getDate()+7);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}return addMonths(r.due,({"monthly":1,"quarterly":3,"half-yearly":6,"yearly":12}[r.repeat]||0))}
-function reset(){editing=null;$("pForm").reset();$("pDue").value=today();$("pStatus").value="scheduled";$("pRepeat").value="none";$("pFormTitle").textContent="Add a payment";$("pCancel").hidden=true}
+function reset(){editing=null;$("pForm").reset();$("pDue").value=today();$("pStatus").value="scheduled";$("pRepeat").value="none";$("pFormTitle").textContent="Schedule a payment";$("pCancel").hidden=true}
 async function save(e){e.preventDefault();let old=editing?(await all()).find(x=>x.id===editing):null,st=$("pStatus").value;
 let r={...(old||{}),id:editing||uid(),name:$("pName").value.trim(),category:$("pCat").value,amount:Number($("pAmount").value),due:$("pDue").value,status:st,paidDate:st==="paid"?($("pPaid").value||today()):"",repeat:$("pRepeat").value,end:$("pEnd").value,reference:$("pRef").value.trim(),notes:$("pNotes").value.trim(),created:old?.created||new Date().toISOString(),nextCreated:old?.nextCreated||false};
 if(!r.name||!r.due||!Number.isFinite(r.amount)||r.amount<0){alert("Enter a name, due date and valid amount.");return}await put(r);reset();await render()}
 async function markPaid(r){r.status="paid";r.paidDate=r.paidDate||today();await put(r);if(r.repeat!=="none"&&!r.nextCreated){let due=nextDate(r);if(!r.end||due<=r.end){await put({...r,id:uid(),due,status:"scheduled",paidDate:"",reference:"",nextCreated:false,created:new Date().toISOString()});r.nextCreated=true;await put(r)}}await render()}
-async function render(){let rows=(await all()).sort((a,b)=>a.due.localeCompare(b.due)),active=rows.filter(x=>x.status!=="paid"),over=active.filter(x=>x.due<today()),up=active.filter(x=>x.due>=today()),mo=today().slice(0,7),paid=rows.filter(x=>x.status==="paid"&&(x.paidDate||"").startsWith(mo));
-$("pPaidTotal").textContent=money(paid.reduce((s,x)=>s+x.amount,0));$("pUpCount").textContent=up.length;$("pUpTotal").textContent=money(up.reduce((s,x)=>s+x.amount,0));$("pOverCount").textContent=over.length;$("pOverTotal").textContent=money(over.reduce((s,x)=>s+x.amount,0));
-let shown=rows.filter(r=>{let st=r.status==="paid"?"paid":r.due<today()?"overdue":r.due===today()?"today":"scheduled";return(filter==="all"||(filter==="paid"&&st==="paid")||(filter==="overdue"&&st==="overdue")||(filter==="upcoming"&&st!=="paid"&&st!=="overdue"))&&[r.name,r.category,r.reference,r.notes].join(" ").toLowerCase().includes(search.toLowerCase())});
-$("pRows").innerHTML=shown.length?shown.map(r=>{let st=r.status==="paid"?"paid":r.due<today()?"overdue":r.due===today()?"today":"scheduled",label={paid:"Paid",overdue:"Overdue",today:"Due today",scheduled:"Scheduled"}[st];return `<tr><td><b>${esc(r.name)}</b><small>${esc(r.category)}${r.repeat!=="none"?" · "+esc(r.repeat):""}</small>${r.notes?`<small>${esc(r.notes)}</small>`:""}</td><td><b>${money(r.amount)}</b></td><td>${pd(r.due)}${r.paidDate?`<small>Paid ${pd(r.paidDate)}</small>`:""}</td><td><span class="pst ${st}">${label}</span></td><td class="pacts">${st!=="paid"?`<button data-a="paid" data-id="${esc(r.id)}">✓ Paid</button>`:""}<button data-a="edit" data-id="${esc(r.id)}">Edit</button><button data-a="del" data-id="${esc(r.id)}">Delete</button></td></tr>`}).join(""):`<tr><td colspan="5" class="pempty">No matching payments. Add a payment above.</td></tr>`}
+async function render(){
+let rows=(await all()).sort((a,b)=>a.due.localeCompare(b.due)),active=rows.filter(x=>x.status!=="paid"),over=active.filter(x=>x.due<today()),up=active.filter(x=>x.due>=today()),mo=today().slice(0,7),paidThis=rows.filter(x=>x.status==="paid"&&(x.paidDate||"").startsWith(mo)),oldPaid=rows.filter(x=>x.status==="paid"&&!(x.paidDate||"").startsWith(mo)).sort((a,b)=>(b.paidDate||b.due).localeCompare(a.paidDate||a.due));
+$("pPaidTotal").textContent=money(paidThis.reduce((s,x)=>s+x.amount,0));$("pUpCount").textContent=up.length;$("pUpTotal").textContent=money(up.reduce((s,x)=>s+x.amount,0));$("pOverCount").textContent=over.length;$("pOverTotal").textContent=money(over.reduce((s,x)=>s+x.amount,0));
+const state=r=>r.status==="paid"?"paid":r.due<today()?"overdue":r.due===today()?"today":"scheduled";
+const rowHTML=r=>{let st=state(r),label={paid:"Paid",overdue:"Overdue",today:"Due today",scheduled:"Scheduled"}[st];return `<tr class="prow-${st}"><td><b>${esc(r.name)}</b><small>${esc(r.category)}${r.repeat!=="none"?" · "+esc(r.repeat):""}</small>${r.notes?`<small>${esc(r.notes)}</small>`:""}</td><td><b>${money(r.amount)}</b></td><td>${pd(r.due)}${r.paidDate?`<small>Paid ${pd(r.paidDate)}</small>`:""}</td><td><span class="pst ${st}">${label}</span></td><td class="pacts">${st!=="paid"?`<button data-a="paid" data-id="${esc(r.id)}">✓ Paid</button>`:""}<button data-a="edit" data-id="${esc(r.id)}">Edit</button><button data-a="del" data-id="${esc(r.id)}">Delete</button></td></tr>`};
+let matches=r=>[r.name,r.category,r.reference,r.notes].join(" ").toLowerCase().includes(search.toLowerCase());
+let current=[...active,...paidThis].filter(matches).filter(r=>filter==="all"||(filter==="paid"&&r.status==="paid")||(filter==="overdue"&&state(r)==="overdue")||(filter==="upcoming"&&r.status!=="paid"&&state(r)!=="overdue"));
+// Keep every unpaid/scheduled item above paid records, with nearest due dates first.
+current.sort((a,b)=>{let ap=a.status==="paid"?1:0,bp=b.status==="paid"?1:0;return ap-bp||a.due.localeCompare(b.due)});
+$("pRows").innerHTML=current.length?current.map(rowHTML).join(""):`<tr><td colspan="5" class="pempty">No matching payments. Add or schedule a payment above.</td></tr>`;
+let hist=oldPaid.filter(matches).filter(r=>filter==="all"||filter==="paid");
+$("pArchiveCount").textContent=hist.length+" previous payment"+(hist.length===1?"":"s");
+$("pArchiveRows").innerHTML=hist.length?hist.map(rowHTML).join(""):`<tr><td colspan="5" class="pempty">No previous-month paid records.</td></tr>`;
+$("pArchive").hidden=hist.length===0;
+}
 function exportBackup(){all().then(rows=>{let a=document.createElement("a"),u=URL.createObjectURL(new Blob([JSON.stringify({format:"diary-payments-v1",payments:rows},null,2)],{type:"application/json"}));a.href=u;a.download="diary-payments-"+today()+".json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)})}
 async function importBackup(file){if(!file)return;try{let x=JSON.parse(await file.text()),rows=Array.isArray(x)?x:x.payments;if(!Array.isArray(rows))throw Error("Invalid payment backup");if(confirm("Import "+rows.length+" records? Matching IDs will be updated.")){for(let r of rows)if(r.name&&r.due)await put({...r,id:r.id||uid(),amount:Number(r.amount||0)});await render();alert("Import complete.")}}catch(e){alert("Import failed: "+e.message)}$("pFile").value=""}
 function initUI(){let st=document.createElement("style");st.textContent=`
@@ -128,112 +139,36 @@ st.textContent += `
 #pModal .pnote{margin:15px 2px 0;padding:12px 14px;border:1px solid #e1e9e2;border-radius:12px;background:#eef5ef;color:#617365}
 @media(max-width:650px){#pModal .phead{align-items:flex-start;gap:10px}#pModal .phead h2:before{width:34px;height:34px;margin-right:7px;border-radius:10px;font-size:18px}#pModal .pstats{gap:9px}#pModal .pstat{padding:13px 12px}#pModal .ptools{padding:9px}#pModal .ptools select{flex:1;min-width:120px}#pModal .ptools button{flex:1}}
 @media(prefers-reduced-motion:reduce){#pModal *{transition:none!important}}
-
-/* Payments screen visual refinement */
-st.textContent += `
-#pModal .ptools {
-  display:flex;
-  align-items:center;
-  gap:10px;
-  flex-wrap:wrap;
-  background:#fff;
-  border:1px solid #d9e7dc;
-  border-radius:15px;
-  padding:13px;
-  box-shadow:0 5px 18px rgba(27,67,45,.04);
-}
-#pModal .ptools select,
-#pModal .ptools input {
-  min-height:42px;
-  border-radius:11px;
-}
-#pModal .ptools input {
-  flex:1 1 170px;
-}
-#pModal #pExport,
-#pModal #pImport {
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  gap:7px;
-  min-height:42px;
-  padding:10px 14px;
-  border-radius:11px;
-  font-size:12px;
-  font-weight:800;
-  white-space:nowrap;
-}
-#pModal #pExport {
-  background:#246442;
-  border-color:#246442;
-  color:#fff;
-}
-#pModal #pExport:before {
-  content:"↓";
-  font-size:16px;
-}
-#pModal #pImport {
-  background:#e8f4eb;
-  border-color:#bcd9c3;
-  color:#205d39;
-}
-#pModal #pImport:before {
-  content:"↑";
-  font-size:16px;
-}
-#pModal #pExport:hover {
-  background:#194e36;
-}
-#pModal #pImport:hover {
-  background:#d8ecdd;
-}
-#pModal .pstat {
-  border-radius:16px;
-}
-#pModal .pform,
-#pModal .ptable {
-  box-shadow:0 6px 22px rgba(27,67,45,.045);
-}
-#pModal .pbtns .primary {
-  background:linear-gradient(135deg,#236447,#39835a);
-  color:#fff;
-}
-@media(max-width:650px) {
-  #pModal .ptools {
-    display:grid;
-    grid-template-columns:repeat(2,minmax(0,1fr));
-    gap:8px;
-  }
-  #pModal .ptools select,
-  #pModal .ptools input {
-    width:100%;
-    min-width:0;
-    max-width:none;
-    grid-column:1/-1;
-  }
-  #pModal #pExport,
-  #pModal #pImport {
-    width:100%;
-    padding:10px 6px;
-    font-size:12px;
-  }
-}
-@media(max-width:360px) {
-  #pModal .ptools {
-    grid-template-columns:1fr;
-  }
-  #pModal #pExport,
-  #pModal #pImport {
-    grid-column:1;
-  }
-}
 `;
 
-  ;
+st.textContent += `
+#pModal .pform{position:relative;margin:0 0 20px;padding:clamp(16px,2.4vw,25px);border:1px solid #e8c77f;background:linear-gradient(135deg,#fff8e8 0%,#fffdf6 58%,#f5f9f2 100%);box-shadow:0 8px 24px rgba(134,94,28,.09)}
+#pModal .pform:before{content:"SCHEDULE";position:absolute;right:17px;top:17px;padding:5px 9px;border-radius:20px;background:#f7e3ad;color:#80520c;font-size:10px;font-weight:850;letter-spacing:1px}
+#pModal .pform h3{color:#68440e;font-size:clamp(18px,2.3vw,21px)}
+#pModal .pform h3:before{content:"＋";background:#f6e5b9;color:#8a5a0b}
+#pModal .pschedule-sub{margin:-9px 0 17px 43px;color:#856b43;font-size:12px}
+#pModal .psection-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:20px 2px 10px}
+#pModal .psection-title h3{margin:0;color:#234733;font-size:18px}
+#pModal .psection-title p{margin:3px 0 0;color:#708075;font-size:12px}
+#pModal .psection-mark{flex:none;padding:6px 10px;border-radius:20px;background:#e4f2e7;color:#286444;font-size:10px;font-weight:850;letter-spacing:.7px}
+#pModal .prow-overdue{background:#fff4f1}#pModal .prow-today{background:#fff9e9}#pModal .prow-scheduled:nth-child(even){background:#fbfdfb}
+#pModal .parchive{margin-top:15px;border:1px solid #dce5dc;border-radius:14px;background:#f1f5f1;overflow:hidden}
+#pModal .parchive summary{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:15px 17px;cursor:pointer;list-style:none;color:#405a48}
+#pModal .parchive summary::-webkit-details-marker{display:none}
+#pModal .parchive summary:before{content:"＋";grid-column:1;grid-row:1;display:inline-grid;place-items:center;width:23px;height:23px;margin-right:6px;border-radius:7px;background:#dce9de;color:#386448;font-weight:800;float:left}
+#pModal .parchive[open] summary:before{content:"−"}
+#pModal .parchive summary span{grid-column:1;grid-row:1;margin-left:32px;font-weight:800}
+#pModal .parchive summary b{grid-column:2;grid-row:1;color:#5c735f;font-size:12px}
+#pModal .parchive summary small{grid-column:1/-1;margin-left:32px;color:#7b897d;font-size:11px}
+#pModal .parchive .ptable{margin:0 10px 10px}
+#pModal .parchive[open]{background:#f7faf7}
+@media(max-width:650px){#pModal .pform:before{position:static;display:inline-block;margin-bottom:10px}#pModal .pschedule-sub{margin-left:0}#pModal .psection-title{align-items:flex-start}#pModal .parchive summary{padding:13px 11px;grid-template-columns:1fr}#pModal .parchive summary b{grid-column:1;grid-row:2;margin-left:32px}#pModal .parchive summary small{grid-row:3}}
+@media(min-width:651px) and (max-width:950px){#pModal .pstats{grid-template-columns:repeat(2,minmax(0,1fr))}#pModal .pfields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+`;
 document.head.appendChild(st);
 
-let m=document.createElement("div");m.id="pModal";m.hidden=true;m.innerHTML=`<section class="pshell" role="dialog" aria-modal="true"><header class="phead"><div class="phead-copy"><div class="peyebrow">BILLS • DUE DATES • PAYMENT TRACKER</div><h2>Payments Register</h2><p class="pintro">Keep bills organised, track what is due, and record payments in one place.</p></div><button id="pClose" type="button">✕ Close</button></header><div class="pbody"><div class="pstats"><div class="pstat"><small>✓ PAID THIS MONTH</small><strong id="pPaidTotal">₹0.00</strong><small>Total recorded as paid</small></div><div class="pstat"><small>◷ UPCOMING PAYMENTS</small><strong id="pUpCount">0</strong><small id="pUpTotal">₹0.00</small></div><div class="pstat"><small>! OVERDUE PAYMENTS</small><strong id="pOverCount">0</strong><small id="pOverTotal">₹0.00</small></div><div class="pstat"><small>▣ STORAGE</small><strong>On this device</strong><small>Export a backup regularly</small></div></div><form id="pForm" class="pform"><h3 id="pFormTitle">Add a payment</h3><div class="pfields"><label>Payment / bill name *<input id="pName" required maxlength="120" placeholder="e.g. HDFC credit card"></label><label>Category<select id="pCat">${cats.map(x=>`<option>${esc(x)}</option>`).join("")}</select></label><label>Amount (₹) *<input id="pAmount" type="number" min="0" step=".01" required></label><label>Due date *<input id="pDue" type="date" required></label><label>Status<select id="pStatus"><option value="scheduled">Scheduled / unpaid</option><option value="paid">Paid</option></select></label><label>Paid date<input id="pPaid" type="date"></label><label>Repeat<select id="pRepeat"><option value="none">No repeat</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="half-yearly">Half-yearly</option><option value="yearly">Yearly</option></select></label><label>Repeat until (optional)<input id="pEnd" type="date"></label><label>Receipt / transaction reference<input id="pRef" maxlength="160"></label><label class="wide">Notes<textarea id="pNotes" maxlength="1500" placeholder="Bill period or helpful details; never enter passwords, PINs or full card details."></textarea></label></div><div class="pbtns"><button class="primary" type="submit">Save payment</button><button id="pCancel" type="button" hidden>Cancel edit</button><button id="pReset" type="button">Clear form</button></div></form><div class="ptools"><select id="pFilter" aria-label="Filter"><option value="all">All records</option><option value="upcoming">Upcoming / due</option><option value="overdue">Overdue</option><option value="paid">Paid</option></select><input id="pSearch" type="search" placeholder="Search payments"><button id="pExport" type="button">Export backup</button><button id="pImport" type="button">Import backup</button><input id="pFile" type="file" accept=".json,application/json" hidden></div><div class="ptable"><table><thead><tr><th>Payment</th><th>Amount</th><th>Due / paid date</th><th>Status</th><th>Actions</th></tr></thead><tbody id="pRows"></tbody></table></div><p class="pnote">Payments are stored locally in this browser, separately from diary entries. They are not sent to a server. Export a backup regularly, especially before changing devices or clearing browser data. This tool records and schedules bills; it does not pay them automatically. Browser reminders are not guaranteed when Chrome is closed.</p></div></section>`;document.body.appendChild(m);
-$("pClose").onclick=()=>$("pModal").hidden=true;m.onclick=e=>{if(e.target===m)m.hidden=true};$("pForm").onsubmit=e=>save(e).catch(x=>alert("Save failed: "+x.message));$("pCancel").onclick=reset;$("pReset").onclick=reset;$("pFilter").onchange=e=>{filter=e.target.value;render()};$("pSearch").oninput=e=>{search=e.target.value;render()};$("pExport").onclick=exportBackup;$("pImport").onclick=()=>$("pFile").click();$("pFile").onchange=e=>importBackup(e.target.files[0]);$("pRows").onclick=async e=>{let b=e.target.closest("button[data-a]");if(!b)return;let r=(await all()).find(x=>x.id===b.dataset.id);if(!r)return;if(b.dataset.a==="edit"){editing=r.id;$("pName").value=r.name;$("pCat").value=r.category;$("pAmount").value=r.amount;$("pDue").value=r.due;$("pStatus").value=r.status;$("pPaid").value=r.paidDate||"";$("pRepeat").value=r.repeat||"none";$("pEnd").value=r.end||"";$("pRef").value=r.reference||"";$("pNotes").value=r.notes||"";$("pFormTitle").textContent="Edit payment";$("pCancel").hidden=false;$("pName").focus()}else if(b.dataset.a==="del"){if(confirm(`Delete "${r.name}" from this device?`)){await del(r.id);await render()}}else if(b.dataset.a==="paid"&&confirm(`Mark "${r.name}" as paid?`))await markPaid(r)};reset()}
+let m=document.createElement("div");m.id="pModal";m.hidden=true;m.innerHTML=`<section class="pshell" role="dialog" aria-modal="true"><header class="phead"><div class="phead-copy"><div class="peyebrow">BILLS • DUE DATES • PAYMENT TRACKER</div><h2>Payments Register</h2><p class="pintro">Keep bills organised, track what is due, and record payments in one place.</p></div><button id="pClose" type="button">✕ Close</button></header><div class="pbody"><div class="pstats"><div class="pstat"><small>✓ PAID THIS MONTH</small><strong id="pPaidTotal">₹0.00</strong><small>Total recorded as paid</small></div><div class="pstat"><small>◷ UPCOMING PAYMENTS</small><strong id="pUpCount">0</strong><small id="pUpTotal">₹0.00</small></div><div class="pstat"><small>! OVERDUE PAYMENTS</small><strong id="pOverCount">0</strong><small id="pOverTotal">₹0.00</small></div><div class="pstat"><small>▣ STORAGE</small><strong>On this device</strong><small>Export a backup regularly</small></div></div><form id="pForm" class="pform"><h3 id="pFormTitle">Schedule a payment</h3><p class="pschedule-sub">Add a bill, set its due date, and track it until it is paid.</p><div class="pfields"><label>Payment / bill name *<input id="pName" required maxlength="120" placeholder="e.g. HDFC credit card"></label><label>Category<select id="pCat">${cats.map(x=>`<option>${esc(x)}</option>`).join("")}</select></label><label>Amount (₹) *<input id="pAmount" type="number" min="0" step=".01" required></label><label>Due date *<input id="pDue" type="date" required></label><label>Status<select id="pStatus"><option value="scheduled">Scheduled / unpaid</option><option value="paid">Paid</option></select></label><label>Paid date<input id="pPaid" type="date"></label><label>Repeat<select id="pRepeat"><option value="none">No repeat</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="half-yearly">Half-yearly</option><option value="yearly">Yearly</option></select></label><label>Repeat until (optional)<input id="pEnd" type="date"></label><label>Receipt / transaction reference<input id="pRef" maxlength="160"></label><label class="wide">Notes<textarea id="pNotes" maxlength="1500" placeholder="Bill period or helpful details; never enter passwords, PINs or full card details."></textarea></label></div><div class="pbtns"><button class="primary" type="submit">Save payment</button><button id="pCancel" type="button" hidden>Cancel edit</button><button id="pReset" type="button">Clear form</button></div></form><div class="ptools"><select id="pFilter" aria-label="Filter"><option value="all">All records</option><option value="upcoming">Upcoming / due</option><option value="overdue">Overdue</option><option value="paid">Paid</option></select><input id="pSearch" type="search" placeholder="Search payments"><button id="pExport" type="button">Export backup</button><button id="pImport" type="button">Import backup</button><input id="pFile" type="file" accept=".json,application/json" hidden></div><div class="psection-title"><div><h3>Upcoming &amp; unpaid payments</h3><p>Scheduled and overdue items appear first.</p></div><span class="psection-mark">● LIVE LIST</span></div><div class="ptable"><table><thead><tr><th>Payment</th><th>Amount</th><th>Due / paid date</th><th>Status</th><th>Actions</th></tr></thead><tbody id="pRows"></tbody></table></div><details id="pArchive" class="parchive" hidden><summary><span>🗂 Previous Payments</span><b id="pArchiveCount">0 previous payments</b><small>Paid in earlier months · Tap to view</small></summary><div class="ptable"><table><thead><tr><th>Payment</th><th>Amount</th><th>Due / paid date</th><th>Status</th><th>Actions</th></tr></thead><tbody id="pArchiveRows"></tbody></table></div></details><p class="pnote">Payments are stored locally in this browser, separately from diary entries. They are not sent to a server. Export a backup regularly, especially before changing devices or clearing browser data. This tool records and schedules bills; it does not pay them automatically. Browser reminders are not guaranteed when Chrome is closed.</p></div></section>`;document.body.appendChild(m);
+$("pClose").onclick=()=>$("pModal").hidden=true;m.onclick=e=>{if(e.target===m)m.hidden=true};$("pForm").onsubmit=e=>save(e).catch(x=>alert("Save failed: "+x.message));$("pCancel").onclick=reset;$("pReset").onclick=reset;$("pFilter").onchange=e=>{filter=e.target.value;render()};$("pSearch").oninput=e=>{search=e.target.value;render()};$("pExport").onclick=exportBackup;$("pImport").onclick=()=>$("pFile").click();$("pFile").onchange=e=>importBackup(e.target.files[0]);for(const listId of ["pRows","pArchiveRows"])$(listId).onclick=async e=>{let b=e.target.closest("button[data-a]");if(!b)return;let r=(await all()).find(x=>x.id===b.dataset.id);if(!r)return;if(b.dataset.a==="edit"){editing=r.id;$("pName").value=r.name;$("pCat").value=r.category;$("pAmount").value=r.amount;$("pDue").value=r.due;$("pStatus").value=r.status;$("pPaid").value=r.paidDate||"";$("pRepeat").value=r.repeat||"none";$("pEnd").value=r.end||"";$("pRef").value=r.reference||"";$("pNotes").value=r.notes||"";$("pFormTitle").textContent="Edit payment";$("pCancel").hidden=false;$("pName").focus()}else if(b.dataset.a==="del"){if(confirm(`Delete "${r.name}" from this device?`)){await del(r.id);await render()}}else if(b.dataset.a==="paid"&&confirm(`Mark "${r.name}" as paid?`))await markPaid(r)};reset()}
 async function init(){initUI();await openDB();await render();window.renderPayments=render}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>init().catch(e=>console.error("Payments tab failed",e)));else init().catch(e=>console.error("Payments tab failed",e));
 })();

@@ -18,15 +18,69 @@ async function render(){
 let rows=(await all()).sort((a,b)=>a.due.localeCompare(b.due)),active=rows.filter(x=>x.status!=="paid"),over=active.filter(x=>x.due<today()),up=active.filter(x=>x.due>=today()),mo=today().slice(0,7),paidThis=rows.filter(x=>x.status==="paid"&&(x.paidDate||"").startsWith(mo)),oldPaid=rows.filter(x=>x.status==="paid"&&!(x.paidDate||"").startsWith(mo)).sort((a,b)=>(b.paidDate||b.due).localeCompare(a.paidDate||a.due));
 $("pPaidTotal").textContent=money(paidThis.reduce((s,x)=>s+x.amount,0));$("pUpCount").textContent=up.length;$("pUpTotal").textContent=money(up.reduce((s,x)=>s+x.amount,0));$("pOverCount").textContent=over.length;$("pOverTotal").textContent=money(over.reduce((s,x)=>s+x.amount,0));
 const state=r=>r.status==="paid"?"paid":r.due<today()?"overdue":r.due===today()?"today":"scheduled";
-const rowHTML=r=>{let st=state(r),label={paid:"Paid",overdue:"Overdue",today:"Due today",scheduled:"Scheduled"}[st],id=esc(r.id);return `<tr class="prow-${st}"><td><b>${esc(r.name)}</b><small>${esc(r.category)}${r.repeat!=="none"?" · "+esc(r.repeat):""}</small></td><td><b>${money(r.amount)}</b></td><td>${pd(r.due)}${r.paidDate?`<small>Paid ${pd(r.paidDate)}</small>`:""}</td><td><span class="pst ${st}">${label}</span></td><td class="pacts"><button data-a="details" data-id="${id}" aria-expanded="false">▾ Details</button>${st!=="paid"?`<button data-a="paid" data-id="${id}">✓ Paid</button>`:""}<button data-a="edit" data-id="${id}">Edit</button><button data-a="del" data-id="${id}">Delete</button></td></tr><tr class="pdetail-row" id="pdetail-${id}" hidden><td colspan="5"><div class="pdetail-grid"><div><small>Category</small><b>${esc(r.category)}</b></div><div><small>Due date</small><b>${pd(r.due)}</b></div><div><small>Payment status</small><b>${label}</b></div><div><small>Paid date</small><b>${r.paidDate?pd(r.paidDate):"Not paid yet"}</b></div><div><small>Repeat</small><b>${esc(r.repeat||"none")}</b></div><div><small>Reference</small><b>${esc(r.reference||"—")}</b></div><div class="pdetail-wide"><small>Notes</small><b>${esc(r.notes||"No additional notes")}</b></div></div></td></tr>`};
+const rowHTML=r=>{let st=state(r),label={paid:"Paid",overdue:"Overdue",today:"Due today",scheduled:"Scheduled"}[st],id=esc(r.id);return `<tr class="prow-${st}">
+<td>
+  <b>${esc(r.name)}</b>
+  <small>${esc(r.category)}${r.repeat!=="none"?" · "+esc(r.repeat):""}</small>
+</td>
+<td>
+  <b>${money(r.amount)}</b>
+</td>
+<td>${pd(r.due)}${r.paidDate?`<small>Paid ${pd(r.paidDate)}</small>`:""}</td>
+<td>
+  <span class="pst ${st}">${label}</span>
+</td>
+<td class="pacts">
+  <button data-a="details" data-id="${id}" aria-expanded="false">▾ Details</button>${st!=="paid"?`<button data-a="paid" data-id="${id}">✓ Paid</button>`:""}<button data-a="edit" data-id="${id}">Edit</button>
+  <button data-a="del" data-id="${id}">Delete</button>
+</td>
+</tr>
+<tr class="pdetail-row" id="pdetail-${id}" hidden>
+  <td colspan="5">
+    <div class="pdetail-grid">
+      <div>
+        <small>Category</small>
+        <b>${esc(r.category)}</b>
+      </div>
+      <div>
+        <small>Due date</small>
+        <b>${pd(r.due)}</b>
+      </div>
+      <div>
+        <small>Payment status</small>
+        <b>${label}</b>
+      </div>
+      <div>
+        <small>Paid date</small>
+        <b>${r.paidDate?pd(r.paidDate):"Not paid yet"}</b>
+      </div>
+      <div>
+        <small>Repeat</small>
+        <b>${esc(r.repeat||"none")}</b>
+      </div>
+      <div>
+        <small>Reference</small>
+        <b>${esc(r.reference||"—")}</b>
+      </div>
+      <div class="pdetail-wide">
+        <small>Notes</small>
+        <b>${esc(r.notes||"No additional notes")}</b>
+      </div>
+    </div>
+  </td>
+</tr>`};
 let matches=r=>[r.name,r.category,r.reference,r.notes].join(" ").toLowerCase().includes(search.toLowerCase());
 let current=[...active,...paidThis].filter(matches).filter(r=>filter==="all"||(filter==="paid"&&r.status==="paid")||(filter==="overdue"&&state(r)==="overdue")||(filter==="upcoming"&&r.status!=="paid"&&state(r)!=="overdue"));
 // Keep every unpaid/scheduled item above paid records, with nearest due dates first.
 current.sort((a,b)=>{let ap=a.status==="paid"?1:0,bp=b.status==="paid"?1:0;return ap-bp||a.due.localeCompare(b.due)});
-$("pRows").innerHTML=current.length?current.map(rowHTML).join(""):`<tr><td colspan="5" class="pempty">No matching payments. Add or schedule a payment above.</td></tr>`;
+$("pRows").innerHTML=current.length?current.map(rowHTML).join(""):`<tr>
+<td colspan="5" class="pempty">No matching payments. Add or schedule a payment above.</td>
+</tr>`;
 let hist=oldPaid.filter(matches).filter(r=>filter==="all"||filter==="paid");
 $("pArchiveCount").textContent=hist.length+" previous payment"+(hist.length===1?"":"s");
-$("pArchiveRows").innerHTML=hist.length?hist.map(rowHTML).join(""):`<tr><td colspan="5" class="pempty">No previous-month paid records.</td></tr>`;
+$("pArchiveRows").innerHTML=hist.length?hist.map(rowHTML).join(""):`<tr>
+<td colspan="5" class="pempty">No previous-month paid records.</td>
+</tr>`;
 $("pArchive").hidden=hist.length===0;
 }
 function exportBackup(){all().then(rows=>{let a=document.createElement("a"),u=URL.createObjectURL(new Blob([JSON.stringify({format:"diary-payments-v1",payments:rows},null,2)],{type:"application/json"}));a.href=u;a.download="diary-payments-"+today()+".json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)})}
@@ -140,7 +194,6 @@ st.textContent += `
 @media(max-width:650px){#pModal .phead{align-items:flex-start;gap:10px}#pModal .phead h2:before{width:34px;height:34px;margin-right:7px;border-radius:10px;font-size:18px}#pModal .pstats{gap:9px}#pModal .pstat{padding:13px 12px}#pModal .ptools{padding:9px}#pModal .ptools select{flex:1;min-width:120px}#pModal .ptools button{flex:1}}
 @media(prefers-reduced-motion:reduce){#pModal *{transition:none!important}}
 `;
-
 st.textContent += `
 #pModal .pform{position:relative;margin:0 0 20px;padding:clamp(16px,2.4vw,25px);border:1px solid #e8c77f;background:linear-gradient(135deg,#fff8e8 0%,#fffdf6 58%,#f5f9f2 100%);box-shadow:0 8px 24px rgba(134,94,28,.09)}
 #pModal .pform:before{content:"SCHEDULE";position:absolute;right:17px;top:17px;padding:5px 9px;border-radius:20px;background:#f7e3ad;color:#80520c;font-size:10px;font-weight:850;letter-spacing:1px}
@@ -174,8 +227,139 @@ st.textContent += `
 @media(max-width:650px){#pModal .pdetail-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:11px}}
 `;
 document.head.appendChild(st);
-
-let m=document.createElement("div");m.id="pModal";m.hidden=true;m.innerHTML=`<section class="pshell" role="dialog" aria-modal="true"><header class="phead"><div class="phead-copy"><div class="peyebrow">BILLS • DUE DATES • PAYMENT TRACKER</div><h2>Payments Register</h2><p class="pintro">Keep bills organised, track what is due, and record payments in one place.</p></div><button id="pClose" type="button">✕ Close</button></header><div class="pbody"><div class="pstats"><div class="pstat"><small>✓ PAID THIS MONTH</small><strong id="pPaidTotal">₹0.00</strong><small>Total recorded as paid</small></div><div class="pstat"><small>◷ UPCOMING PAYMENTS</small><strong id="pUpCount">0</strong><small id="pUpTotal">₹0.00</small></div><div class="pstat"><small>! OVERDUE PAYMENTS</small><strong id="pOverCount">0</strong><small id="pOverTotal">₹0.00</small></div><div class="pstat"><small>▣ STORAGE</small><strong>On this device</strong><small>Export a backup regularly</small></div></div><form id="pForm" class="pform"><h3 id="pFormTitle">Schedule a payment</h3><p class="pschedule-sub">Add a bill, set its due date, and track it until it is paid.</p><div class="pfields"><label>Payment / bill name *<input id="pName" required maxlength="120" placeholder="e.g. HDFC credit card"></label><label>Category<select id="pCat">${cats.map(x=>`<option>${esc(x)}</option>`).join("")}</select></label><label>Amount (₹) *<input id="pAmount" type="number" min="0" step=".01" required></label><label>Due date *<input id="pDue" type="date" required></label><label>Status<select id="pStatus"><option value="scheduled">Scheduled / unpaid</option><option value="paid">Paid</option></select></label><label>Paid date<input id="pPaid" type="date"></label><label>Repeat<select id="pRepeat"><option value="none">No repeat</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="half-yearly">Half-yearly</option><option value="yearly">Yearly</option></select></label><label>Repeat until (optional)<input id="pEnd" type="date"></label><label>Receipt / transaction reference<input id="pRef" maxlength="160"></label><label class="wide">Notes<textarea id="pNotes" maxlength="1500" placeholder="Bill period or helpful details; never enter passwords, PINs or full card details."></textarea></label></div><div class="pbtns"><button class="primary" type="submit">Save payment</button><button id="pCancel" type="button" hidden>Cancel edit</button><button id="pReset" type="button">Clear form</button></div></form><div class="ptools"><select id="pFilter" aria-label="Filter"><option value="all">All records</option><option value="upcoming">Upcoming / due</option><option value="overdue">Overdue</option><option value="paid">Paid</option></select><input id="pSearch" type="search" placeholder="Search payments"><button id="pExport" type="button">Export backup</button><button id="pImport" type="button">Import backup</button><input id="pFile" type="file" accept=".json,application/json" hidden></div><div class="psection-title"><div><h3>Upcoming &amp; unpaid payments</h3><p>Scheduled and overdue items appear first.</p></div><span class="psection-mark">● LIVE LIST</span></div><div class="ptable"><table><thead><tr><th>Payment</th><th>Amount</th><th>Due / paid date</th><th>Status</th><th>Actions</th></tr></thead><tbody id="pRows"></tbody></table></div><details id="pArchive" class="parchive" hidden><summary><span>🗂 Previous Payments</span><b id="pArchiveCount">0 previous payments</b><small>Paid in earlier months · Tap to view</small></summary><div class="ptable"><table><thead><tr><th>Payment</th><th>Amount</th><th>Due / paid date</th><th>Status</th><th>Actions</th></tr></thead><tbody id="pArchiveRows"></tbody></table></div></details><p class="pnote">Payments are stored locally in this browser, separately from diary entries. They are not sent to a server. Export a backup regularly, especially before changing devices or clearing browser data. This tool records and schedules bills; it does not pay them automatically. Browser reminders are not guaranteed when Chrome is closed.</p></div></section>`;document.body.appendChild(m);
+let m=document.createElement("div");m.id="pModal";m.hidden=true;m.innerHTML=`<section class="pshell" role="dialog" aria-modal="true">
+<header class="phead">
+  <div class="phead-copy">
+    <div class="peyebrow">BILLS • DUE DATES • PAYMENT TRACKER</div>
+    <h2>Payments Register</h2>
+    <p class="pintro">Keep bills organised, track what is due, and record payments in one place.</p>
+  </div>
+  <button id="pClose" type="button">✕ Close</button>
+</header>
+<div class="pbody">
+  <div class="pstats">
+    <div class="pstat">
+      <small>✓ PAID THIS MONTH</small>
+      <strong id="pPaidTotal">₹0.00</strong>
+      <small>Total recorded as paid</small>
+    </div>
+    <div class="pstat">
+      <small>◷ UPCOMING PAYMENTS</small>
+      <strong id="pUpCount">0</strong>
+      <small id="pUpTotal">₹0.00</small>
+    </div>
+    <div class="pstat">
+      <small>! OVERDUE PAYMENTS</small>
+      <strong id="pOverCount">0</strong>
+      <small id="pOverTotal">₹0.00</small>
+    </div>
+    <div class="pstat">
+      <small>▣ STORAGE</small>
+      <strong>On this device</strong>
+      <small>Export a backup regularly</small>
+    </div>
+  </div>
+  <form id="pForm" class="pform">
+    <h3 id="pFormTitle">Schedule a payment</h3>
+    <p class="pschedule-sub">Add a bill, set its due date, and track it until it is paid.</p>
+    <div class="pfields">
+      <label>Payment / bill name *<input id="pName" required maxlength="120" placeholder="e.g. HDFC credit card">
+      </label>
+      <label>Category<select id="pCat">${cats.map(x=>`<option>${esc(x)}</option>`).join("")}</select>
+    </label>
+    <label>Amount (₹) *<input id="pAmount" type="number" min="0" step=".01" required>
+    </label>
+    <label>Due date *<input id="pDue" type="date" required>
+    </label>
+    <label>Status<select id="pStatus">
+      <option value="scheduled">Scheduled / unpaid</option>
+      <option value="paid">Paid</option>
+    </select>
+  </label>
+  <label>Paid date<input id="pPaid" type="date">
+  </label>
+  <label>Repeat<select id="pRepeat">
+    <option value="none">No repeat</option>
+    <option value="weekly">Weekly</option>
+    <option value="monthly">Monthly</option>
+    <option value="quarterly">Quarterly</option>
+    <option value="half-yearly">Half-yearly</option>
+    <option value="yearly">Yearly</option>
+  </select>
+</label>
+<label>Repeat until (optional)<input id="pEnd" type="date">
+</label>
+<label>Receipt / transaction reference<input id="pRef" maxlength="160">
+</label>
+<label class="wide">Notes<textarea id="pNotes" maxlength="1500" placeholder="Bill period or helpful details; never enter passwords, PINs or full card details.">
+</textarea>
+</label>
+</div>
+<div class="pbtns">
+  <button class="primary" type="submit">Save payment</button>
+  <button id="pCancel" type="button" hidden>Cancel edit</button>
+  <button id="pReset" type="button">Clear form</button>
+</div>
+</form>
+<div class="ptools">
+  <select id="pFilter" aria-label="Filter">
+    <option value="all">All records</option>
+    <option value="upcoming">Upcoming / due</option>
+    <option value="overdue">Overdue</option>
+    <option value="paid">Paid</option>
+  </select>
+  <input id="pSearch" type="search" placeholder="Search payments">
+  <button id="pExport" type="button">Export backup</button>
+  <button id="pImport" type="button">Import backup</button>
+  <input id="pFile" type="file" accept=".json,application/json" hidden>
+</div>
+<div class="psection-title">
+  <div>
+    <h3>Upcoming &amp; unpaid payments</h3>
+    <p>Scheduled and overdue items appear first.</p>
+  </div>
+  <span class="psection-mark">● LIVE LIST</span>
+</div>
+<div class="ptable">
+  <table>
+    <thead>
+      <tr>
+        <th>Payment</th>
+        <th>Amount</th>
+        <th>Due / paid date</th>
+        <th>Status</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody id="pRows">
+    </tbody>
+  </table>
+</div>
+<details id="pArchive" class="parchive" hidden>
+  <summary>
+    <span>🗂 Previous Payments</span>
+    <b id="pArchiveCount">0 previous payments</b>
+    <small>Paid in earlier months · Tap to view</small>
+  </summary>
+  <div class="ptable">
+    <table>
+      <thead>
+        <tr>
+          <th>Payment</th>
+          <th>Amount</th>
+          <th>Due / paid date</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="pArchiveRows">
+      </tbody>
+    </table>
+  </div>
+</details>
+<p class="pnote">Payments are stored locally in this browser, separately from diary entries. They are not sent to a server. Export a backup regularly, especially before changing devices or clearing browser data. This tool records and schedules bills; it does not pay them automatically. Browser reminders are not guaranteed when Chrome is closed.</p>
+</div>
+</section>`;document.body.appendChild(m);
 $("pClose").onclick=()=>$("pModal").hidden=true;m.onclick=e=>{if(e.target===m)m.hidden=true};$("pForm").onsubmit=e=>save(e).catch(x=>alert("Save failed: "+x.message));$("pCancel").onclick=reset;$("pReset").onclick=reset;$("pFilter").onchange=e=>{filter=e.target.value;render()};$("pSearch").oninput=e=>{search=e.target.value;render()};$("pExport").onclick=exportBackup;$("pImport").onclick=()=>$("pFile").click();$("pFile").onchange=e=>importBackup(e.target.files[0]);for(const listId of ["pRows","pArchiveRows"])$(listId).onclick=async e=>{let b=e.target.closest("button[data-a]");if(!b)return;let r=(await all()).find(x=>x.id===b.dataset.id);if(!r)return;if(b.dataset.a==="details"){let detail=$("pdetail-"+b.dataset.id),isOpen=detail&&!detail.hidden;if(detail)detail.hidden=isOpen;b.setAttribute("aria-expanded",String(!isOpen));b.textContent=isOpen?"▾ Details":"▴ Hide details";return}if(b.dataset.a==="edit"){editing=r.id;$("pName").value=r.name;$("pCat").value=r.category;$("pAmount").value=r.amount;$("pDue").value=r.due;$("pStatus").value=r.status;$("pPaid").value=r.paidDate||"";$("pRepeat").value=r.repeat||"none";$("pEnd").value=r.end||"";$("pRef").value=r.reference||"";$("pNotes").value=r.notes||"";$("pFormTitle").textContent="Edit payment";$("pCancel").hidden=false;$("pName").focus()}else if(b.dataset.a==="del"){if(confirm(`Delete "${r.name}" from this device?`)){await del(r.id);await render()}}else if(b.dataset.a==="paid"&&confirm(`Mark "${r.name}" as paid?`))await markPaid(r)};reset()}
 async function init(){initUI();await openDB();await render();window.renderPayments=render}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>init().catch(e=>console.error("Payments tab failed",e)));else init().catch(e=>console.error("Payments tab failed",e));

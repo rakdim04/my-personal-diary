@@ -1820,6 +1820,11 @@ button{
           <strong>To-Do List</strong>
           <small>Tasks and follow-ups</small>
         </button>
+        <button class="module-folder" onclick="openNotesPad()">
+          <span class="folder-icon">📝</span>
+          <strong>Notes Pad</strong>
+          <small>Important points with date and time</small>
+        </button>
         <button class="module-folder" onclick="openMemories()">
           <span class="folder-icon">🖼️</span>
           <strong>Memories</strong>
@@ -2237,6 +2242,44 @@ button{
         </div>
       </div>
     </div>
+    <!-- NOTES PAD -->
+    <div id="notesPadModal" class="modal" hidden>
+      <div class="modalbox">
+        <h2>📝 Notes Pad</h2>
+        <p>Save important points with date and time.</p>
+        <div class="field">
+          <label for="noteTitle">Heading (optional)</label>
+          <input id="noteTitle" maxlength="120" placeholder="Important reminder">
+        </div>
+        <div class="field">
+          <label for="noteContent">Your note</label>
+          <textarea id="noteContent" rows="5" placeholder="Write your important points here...">
+          </textarea>
+        </div>
+        <div class="formrow">
+          <div class="field">
+            <label for="noteDate">Date</label>
+            <input id="noteDate" type="date">
+          </div>
+          <div class="field">
+            <label for="noteTime">Time</label>
+            <input id="noteTime" type="time">
+          </div>
+        </div>
+        <input id="noteEditId" type="hidden">
+        <div class="modalbuttons">
+          <button class="smallbtn" onclick="closeModal('notesPadModal')">Close</button>
+          <button class="smallbtn primary" id="noteSaveButton" onclick="saveNotePadEntry()">Save Note</button>
+        </div>
+        <hr>
+        <div class="field">
+          <label for="notesSearch">Search saved notes</label>
+          <input id="notesSearch" type="search" placeholder="Search heading or note..." oninput="renderNotesPad()">
+        </div>
+        <div id="notesPadList" aria-live="polite">
+        </div>
+      </div>
+    </div>
     <!-- =======================================================
     MEMORY
     ======================================================= -->
@@ -2592,7 +2635,7 @@ const DB_NAME =
   "myPersonalDiaryDB_v102";
 
 const DB_VERSION =
-  2;
+  3;
 
 const OLD_DB_NAME =
   "myPersonalDiaryDB";
@@ -2957,6 +3000,10 @@ function openNewDB(){
               {keyPath:"key"}
             );
 
+          }
+          if(!database.objectStoreNames.contains("notes")){
+            const notesStore=database.createObjectStore("notes",{keyPath:"id",autoIncrement:true});
+            notesStore.createIndex("date","date");
           }
 
         };
@@ -6946,6 +6993,43 @@ async function deletePurchase(id){
 }
 
 
+/* NOTES PAD */
+async function openNotesPad(){
+  const now=new Date();
+  document.getElementById("noteTitle").value="";
+  document.getElementById("noteContent").value="";
+  document.getElementById("noteDate").value=todayISO();
+  document.getElementById("noteTime").value=String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0");
+  document.getElementById("noteEditId").value="";
+  document.getElementById("noteSaveButton").textContent="Save Note";
+  document.getElementById("notesSearch").value="";
+  openModal("notesPadModal"); await renderNotesPad();
+}
+async function saveNotePadEntry(){
+  const title=document.getElementById("noteTitle").value.trim();
+  const content=document.getElementById("noteContent").value.trim();
+  const date=document.getElementById("noteDate").value||todayISO();
+  const time=document.getElementById("noteTime").value||"";
+  const editId=document.getElementById("noteEditId").value;
+  if(!content){alert("Please enter a note before saving.");return;}
+  const old=editId?await get("notes",Number(editId)):null;
+  const record={...(old||{}),title,content,date,time,created:old?.created||Date.now(),updated:Date.now()};
+  if(editId)record.id=Number(editId);
+  if(!record.sync_id)record.sync_id=diaryNewSyncId();
+  await put("notes",record); diaryTouchLocalMeta("notes",record);
+  document.getElementById("noteTitle").value="";document.getElementById("noteContent").value="";document.getElementById("noteEditId").value="";document.getElementById("noteSaveButton").textContent="Save Note";
+  await renderNotesPad(); if(typeof diaryScheduleSync==="function")diaryScheduleSync();
+}
+async function renderNotesPad(){
+  const host=document.getElementById("notesPadList");if(!host)return;
+  const q=(document.getElementById("notesSearch")?.value||"").trim().toLowerCase();
+  const all=(await getAll("notes")).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))||String(b.time||"").localeCompare(String(a.time||"")));
+  const rows=all.filter(r=>!q||(r.title||"").toLowerCase().includes(q)||(r.content||"").toLowerCase().includes(q));
+  host.innerHTML=rows.length?rows.map(r=>`<article style="border:1px solid #d8c9b4;border-radius:10px;padding:12px;margin:10px 0;background:#fffdf8"><b>${escapeHTML(r.title||"Important note")}</b><small style="display:block;color:#76634f">${escapeHTML(r.date||"")} ${escapeHTML(r.time||"")}</small><div style="white-space:pre-wrap;margin:8px 0">${escapeHTML(r.content||"")}</div><div class="modalbuttons"><button class="smallbtn" onclick="editNotePadEntry(${Number(r.id)})">Edit</button><button class="smallbtn" onclick="deleteNotePadEntry(${Number(r.id)})">Delete</button></div></article>`).join(""):'<p>No saved notes found.</p>';
+}
+async function editNotePadEntry(id){const r=await get("notes",Number(id));if(!r)return;document.getElementById("noteTitle").value=r.title||"";document.getElementById("noteContent").value=r.content||"";document.getElementById("noteDate").value=r.date||todayISO();document.getElementById("noteTime").value=r.time||"";document.getElementById("noteEditId").value=String(r.id);document.getElementById("noteSaveButton").textContent="Update Note";}
+async function deleteNotePadEntry(id){if(!confirm("Delete this note?"))return;const r=await get("notes",Number(id));if(r?.sync_id&&typeof diaryAddTombstone==="function")diaryAddTombstone("note",r.sync_id);await deleteRecord("notes",Number(id));await renderNotesPad();if(typeof diaryScheduleSync==="function")diaryScheduleSync();}
+
 /* =========================================================
    BACKUP
 ========================================================= */
@@ -6976,6 +7060,9 @@ async function backupDiary(){
 
     purchases:
       await getAll("purchases"),
+
+    notes:
+      await getAll("notes"),
 
     settings:
       await getAll("settings")
@@ -7173,6 +7260,13 @@ async function restoreDiary(event){
       if(normalized.name) await put("purchases",normalized);
     }
 
+
+    for(const note of data.notes||[]){
+      const restored={...note};
+      if(restored.id==null)delete restored.id;
+      if(!restored.sync_id)restored.sync_id=diaryNewSyncId();
+      await put("notes",restored);
+    }
 
     if(
       Array.isArray(
@@ -7505,7 +7599,7 @@ function diaryRemoveTombstone(type,sync_id){
   const a=diaryTombstones().filter(x=>!(x.type===type&&x.sync_id===sync_id));
   localStorage.setItem("diarySyncTombstones_v2",JSON.stringify(a));
 }
-function diaryTypeStore(type){return {page:"pages",event:"events",todo:"todos",memory:"memories",purchase:"purchases",setting:"settings"}[type];}
+function diaryTypeStore(type){return {page:"pages",event:"events",todo:"todos",memory:"memories",purchase:"purchases",note:"notes",setting:"settings"}[type];}
 function diaryRecordSyncId(type,r){
   if(type==="page") return String(r.id);
   if(type==="setting") return String(r.key);
@@ -7531,7 +7625,7 @@ function diaryMetaSet(type,syncId,iso){
   diaryMetaSave(meta);
 }
 function diaryTouchLocalMeta(store,value){
-  const map={pages:"page",events:"event",todos:"todo",memories:"memory",purchases:"purchase",settings:"setting"};
+  const map={pages:"page",events:"event",todos:"todo",memories:"memory",purchases:"purchase",notes:"note",settings:"setting"};
   const type=map[store];
   if(!type||!value) return;
   const syncId=diaryRecordSyncId(type,value);
@@ -7546,7 +7640,7 @@ function diarySyncStateSave(state){
 function diaryClearSyncState(){localStorage.removeItem(DIARY_SYNC_STATE_KEY);}
 
 async function diaryEnsureSyncIds(){
-  for(const [store,type] of [["events","event"],["todos","todo"],["memories","memory"],["purchases","purchase"]]){
+  for(const [store,type] of [["events","event"],["todos","todo"],["memories","memory"],["purchases","purchase"],["notes","note"]]){
     const records=await getAll(store);
     for(const r of records){
       if(!r.sync_id){
@@ -7635,19 +7729,20 @@ function diaryCloudRowSyncId(row){
 
 function diaryLocalMaps(){
   return Promise.all([
-    getAll("pages"),getAll("events"),getAll("todos"),getAll("memories"),getAll("purchases"),getAll("settings")
-  ]).then(([pages,events,todos,memories,purchases,settings])=>({
+    getAll("pages"),getAll("events"),getAll("todos"),getAll("memories"),getAll("purchases"),getAll("notes"),getAll("settings")
+  ]).then(([pages,events,todos,memories,purchases,notes,settings])=>({
     page:new Map(pages.map(r=>[diaryRecordSyncId("page",r),r])),
     event:new Map(events.map(r=>[diaryRecordSyncId("event",r),r])),
     todo:new Map(todos.map(r=>[diaryRecordSyncId("todo",r),r])),
     memory:new Map(memories.map(r=>[diaryRecordSyncId("memory",r),r])),
     purchase:new Map(purchases.map(r=>[diaryRecordSyncId("purchase",r),r])),
+    note:new Map(notes.map(r=>[diaryRecordSyncId("note",r),r])),
     setting:new Map(settings.map(r=>[diaryRecordSyncId("setting",r),r]))
   }));
 }
 
 async function diaryApplyCloudRows(rows,localMaps){
-  const mapping={page:"pages",event:"events",todo:"todos",memory:"memories",purchase:"purchases",setting:"settings"};
+  const mapping={page:"pages",event:"events",todo:"todos",memory:"memories",purchase:"purchases",note:"notes",setting:"settings"};
   const typeMaps=localMaps;
   const touched=new Set();
 
@@ -7714,6 +7809,7 @@ function diaryDuplicateSignature(type, record){
     return [clean(record.date),clean(record.name),clean(record.image)].join("\u001f");
   }
   if(type==="page") return [clean(record.date),clean(record.page)].join("\u001f");
+  if(type==="note") return [clean(record.date),clean(record.time),clean(record.title),clean(record.content)].join("\u001f");
   if(type==="setting") return clean(record.key);
   return "";
 }
@@ -7796,7 +7892,7 @@ async function diaryTombstoneCloudDuplicates(rows){
 async function diaryBuildUploadRows(localMaps,cloudRows){
   const cloudById=new Map((cloudRows||[]).map(r=>[String(r.id),r]));
   const uploads=[];
-  const groups=[["pages","page"],["events","event"],["todos","todo"],["memories","memory"],["purchases","purchase"],["settings","setting"]];
+  const groups=[["pages","page"],["events","event"],["todos","todo"],["memories","memory"],["purchases","purchase"],["notes","note"],["settings","setting"]];
 
   for(const [store,type] of groups){
     for(const record of localMaps[type].values()){

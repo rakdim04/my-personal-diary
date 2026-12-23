@@ -1722,15 +1722,17 @@ button{
 .module-backbar button{border:1px solid #cbb391;border-radius:10px;background:#fff8ec;color:#563925;padding:9px 13px;font-weight:700}
 @media(max-width:480px){.module-dashboard{padding:12px 10px 25px;margin-top:8px}.module-welcome{padding:18px;border-radius:17px}.module-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.module-folder{min-height:128px;padding:12px 8px}.module-folder .folder-icon{font-size:33px}}
 
-/* Notes Pad layout and handwriting canvas */
-.notes-pad-box{width:min(900px,98vw);max-height:94vh}
-.notes-pad-box #noteContent{min-height:300px;height:38vh;max-height:520px;resize:vertical;line-height:1.55;font-size:16px}
+/* Notes Pad: one shared writing surface with Type/Pen modes */
+.notes-pad-box{width:min(900px,98vw);max-height:94vh;overflow-y:auto}
+.notes-pad-box #noteContent{box-sizing:border-box;width:100%;min-height:360px;height:48vh;max-height:680px;resize:vertical;line-height:1.6;font-size:17px}
 .note-stamp{padding:9px 11px;margin:0 0 12px;border-radius:8px;background:#f3eadc;color:#59432f}
-.note-stamp span,.note-pen-head span{font-size:12px;color:#806e5b}
-.note-pen-head{display:flex;justify-content:space-between;align-items:center;margin:14px 0 7px}
-#notePenCanvas{display:block;width:100%;height:220px;border:1px solid #bca990;border-radius:9px;background:#fff;touch-action:none;cursor:crosshair}
+.note-stamp span{font-size:12px;color:#806e5b}
+.note-writing-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.note-writing-toolbar button.active{background:#6d4b2d;color:#fff;border-color:#6d4b2d}
+#notePenCanvas[hidden]{display:none!important}
+#notePenCanvas{display:block;box-sizing:border-box;width:100%;height:48vh;min-height:360px;max-height:680px;border:1px solid #bca990;border-radius:9px;background:#fff;touch-action:none;cursor:crosshair}
 .note-pen-actions{justify-content:flex-start;margin:7px 0 12px}
-@media(max-width:600px){.notes-pad-box{padding:12px}.notes-pad-box #noteContent{height:42vh;min-height:250px}#notePenCanvas{height:190px}}
+@media(max-width:600px){.notes-pad-box{padding:12px}.notes-pad-box #noteContent,#notePenCanvas{height:52vh;min-height:340px;font-size:16px}}
 
 </style>
   </head>
@@ -2264,19 +2266,20 @@ button{
         <input id="noteTitle" maxlength="120" placeholder="Important reminder">
       </div>
       <div class="field">
-        <label for="noteContent">Writing area</label>
-        <textarea id="noteContent" rows="13" placeholder="Write your important points here...">
+        <label>Writing area</label>
+        <div class="note-writing-toolbar" aria-label="Choose writing method">
+          <button class="smallbtn active" id="noteTypeModeBtn" type="button" onclick="setNoteWritingMode('type')">⌨ Type</button>
+          <button class="smallbtn" id="notePenModeBtn" type="button" onclick="setNoteWritingMode('pen')">✍ Pen / Handwriting</button>
+          <span style="font-size:12px;color:#806e5b">Switch here to write by finger or stylus.</span>
+        </div>
+        <textarea id="noteContent" rows="16" placeholder="Write your important points here...">
         </textarea>
-      </div>
-      <div class="note-pen-head">
-        <strong>✍ Pen / Handwriting</strong>
-        <span>Use finger or stylus</span>
-      </div>
-      <canvas id="notePenCanvas" width="1200" height="360" aria-label="Handwriting area">
-      </canvas>
-      <div class="modalbuttons note-pen-actions">
-        <button class="smallbtn" type="button" onclick="clearNotePen()">Clear handwriting</button>
-        <button class="smallbtn" type="button" onclick="undoNotePen()">Undo stroke</button>
+        <canvas id="notePenCanvas" width="1200" height="900" aria-label="Handwriting in the note writing area" hidden>
+        </canvas>
+        <div class="modalbuttons note-pen-actions" id="notePenActions" hidden>
+          <button class="smallbtn" type="button" onclick="clearNotePen()">Clear handwriting</button>
+          <button class="smallbtn" type="button" onclick="undoNotePen()">Undo stroke</button>
+        </div>
       </div>
       <input id="noteEditId" type="hidden">
       <div class="modalbuttons">
@@ -7018,8 +7021,16 @@ function clearNotePen(){const c=notePenCanvas();if(!c)return;notePenUndoStack.pu
 function undoNotePen(){const c=notePenCanvas();if(!c||!notePenUndoStack.length)return;const src=notePenUndoStack.pop(),img=new Image();img.onload=()=>{const x=c.getContext("2d");x.clearRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);};img.src=src;}
 function clearNotePenCanvas(){const c=notePenCanvas();if(c)c.getContext("2d").clearRect(0,0,c.width,c.height);notePenUndoStack=[];}
 function setNotePenImage(data){clearNotePenCanvas();if(!data)return;const c=notePenCanvas(),img=new Image();img.onload=()=>c.getContext("2d").drawImage(img,0,0,c.width,c.height);img.src=data;}
+function setNoteWritingMode(mode){
+ const typing=mode!=='pen',ta=document.getElementById("noteContent"),canvas=notePenCanvas(),actions=document.getElementById("notePenActions");
+ if(!ta||!canvas)return;
+ ta.hidden=!typing;canvas.hidden=typing;if(actions)actions.hidden=typing;
+ document.getElementById("noteTypeModeBtn")?.classList.toggle("active",typing);
+ document.getElementById("notePenModeBtn")?.classList.toggle("active",!typing);
+ if(!typing){setupNotePen();requestAnimationFrame(()=>{const r=canvas.getBoundingClientRect();if(r.width){const ctx=canvas.getContext("2d");ctx.lineCap="round";ctx.lineJoin="round";}});}
+}
 async function openNotesPad(){
- const now=new Date();document.getElementById("noteTitle").value="";document.getElementById("noteContent").value="";document.getElementById("noteDateTimeDisplay").textContent=noteDateTimeNow();document.getElementById("noteEditId").value="";document.getElementById("noteSaveButton").textContent="Save Note";document.getElementById("notesSearch").value="";setupNotePen();clearNotePenCanvas();openModal("notesPadModal");await renderNotesPad();
+ const now=new Date();document.getElementById("noteTitle").value="";document.getElementById("noteContent").value="";document.getElementById("noteDateTimeDisplay").textContent=noteDateTimeNow();document.getElementById("noteEditId").value="";document.getElementById("noteSaveButton").textContent="Save Note";document.getElementById("notesSearch").value="";setupNotePen();clearNotePenCanvas();setNoteWritingMode("type");openModal("notesPadModal");await renderNotesPad();
 }
 async function saveNotePadEntry(){
  const title=document.getElementById("noteTitle").value.trim(),content=document.getElementById("noteContent").value.trim(),editId=document.getElementById("noteEditId").value;
@@ -7027,10 +7038,10 @@ async function saveNotePadEntry(){
  if(!content&&!drawing){alert("Please write a note or add handwriting before saving.");return;}
  const old=editId?await get("notes",Number(editId)):null;const record={...(old||{}),title,content,drawing,date:old?.date||todayISO(),time:old?.time||new Date().toTimeString().slice(0,5),created:old?.created||Date.now(),updated:Date.now()};
  if(editId)record.id=Number(editId);if(!record.sync_id)record.sync_id=diaryNewSyncId();await put("notes",record);diaryTouchLocalMeta("notes",record);
- document.getElementById("noteTitle").value="";document.getElementById("noteContent").value="";document.getElementById("noteEditId").value="";document.getElementById("noteDateTimeDisplay").textContent=noteDateTimeNow();document.getElementById("noteSaveButton").textContent="Save Note";clearNotePenCanvas();await renderNotesPad();if(typeof diaryScheduleSync==="function")diaryScheduleSync();
+ document.getElementById("noteTitle").value="";document.getElementById("noteContent").value="";document.getElementById("noteEditId").value="";document.getElementById("noteDateTimeDisplay").textContent=noteDateTimeNow();document.getElementById("noteSaveButton").textContent="Save Note";clearNotePenCanvas();setNoteWritingMode("type");await renderNotesPad();if(typeof diaryScheduleSync==="function")diaryScheduleSync();
 }
 async function renderNotesPad(){const host=document.getElementById("notesPadList");if(!host)return;const q=(document.getElementById("notesSearch")?.value||"").trim().toLowerCase();const all=(await getAll("notes")).sort((a,b)=>(b.updated||b.created||0)-(a.updated||a.created||0));const rows=all.filter(r=>!q||(r.title||"").toLowerCase().includes(q)||(r.content||"").toLowerCase().includes(q));host.innerHTML=rows.length?rows.map(r=>`<article style="border:1px solid #d8c9b4;border-radius:10px;padding:12px;margin:10px 0;background:#fffdf8"><b>${escapeHTML(r.title||"Important note")}</b><small style="display:block;color:#76634f">${escapeHTML(r.date||"")} ${escapeHTML(r.time||"")}</small><div style="white-space:pre-wrap;margin:8px 0">${escapeHTML(r.content||"")}</div>${r.drawing?`<img alt="Handwritten note" src="${r.drawing}" style="display:block;max-width:100%;max-height:180px;border:1px solid #ddd;background:white;border-radius:6px;margin:8px 0">`:""}<div class="modalbuttons"><button class="smallbtn" onclick="editNotePadEntry(${Number(r.id)})">Edit</button><button class="smallbtn" onclick="deleteNotePadEntry(${Number(r.id)})">Delete</button></div></article>`).join(""):'<p>No saved notes found.</p>';}
-async function editNotePadEntry(id){const r=await get("notes",Number(id));if(!r)return;document.getElementById("noteTitle").value=r.title||"";document.getElementById("noteContent").value=r.content||"";document.getElementById("noteDateTimeDisplay").textContent=(r.date||"")+" "+(r.time||"")+" (original entry time)";document.getElementById("noteEditId").value=String(r.id);document.getElementById("noteSaveButton").textContent="Update Note";setupNotePen();setNotePenImage(r.drawing||null);}
+async function editNotePadEntry(id){const r=await get("notes",Number(id));if(!r)return;document.getElementById("noteTitle").value=r.title||"";document.getElementById("noteContent").value=r.content||"";document.getElementById("noteDateTimeDisplay").textContent=(r.date||"")+" "+(r.time||"")+" (original entry time)";document.getElementById("noteEditId").value=String(r.id);document.getElementById("noteSaveButton").textContent="Update Note";setupNotePen();setNotePenImage(r.drawing||null);setNoteWritingMode(r.drawing?"pen":"type");}
 async function deleteNotePadEntry(id){if(!confirm("Delete this note?"))return;const r=await get("notes",Number(id));if(r?.sync_id&&typeof diaryAddTombstone==="function")diaryAddTombstone("note",r.sync_id);await deleteRecord("notes",Number(id));await renderNotesPad();if(typeof diaryScheduleSync==="function")diaryScheduleSync();}
 
 /* =========================================================

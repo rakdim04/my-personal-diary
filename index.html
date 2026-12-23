@@ -1721,6 +1721,17 @@ button{
 .module-backbar{max-width:1120px;margin:12px auto 0;padding:0 10px;display:flex;justify-content:flex-start}
 .module-backbar button{border:1px solid #cbb391;border-radius:10px;background:#fff8ec;color:#563925;padding:9px 13px;font-weight:700}
 @media(max-width:480px){.module-dashboard{padding:12px 10px 25px;margin-top:8px}.module-welcome{padding:18px;border-radius:17px}.module-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.module-folder{min-height:128px;padding:12px 8px}.module-folder .folder-icon{font-size:33px}}
+
+/* Notes Pad layout and handwriting canvas */
+.notes-pad-box{width:min(900px,98vw);max-height:94vh}
+.notes-pad-box #noteContent{min-height:300px;height:38vh;max-height:520px;resize:vertical;line-height:1.55;font-size:16px}
+.note-stamp{padding:9px 11px;margin:0 0 12px;border-radius:8px;background:#f3eadc;color:#59432f}
+.note-stamp span,.note-pen-head span{font-size:12px;color:#806e5b}
+.note-pen-head{display:flex;justify-content:space-between;align-items:center;margin:14px 0 7px}
+#notePenCanvas{display:block;width:100%;height:220px;border:1px solid #bca990;border-radius:9px;background:#fff;touch-action:none;cursor:crosshair}
+.note-pen-actions{justify-content:flex-start;margin:7px 0 12px}
+@media(max-width:600px){.notes-pad-box{padding:12px}.notes-pad-box #noteContent{height:42vh;min-height:250px}#notePenCanvas{height:190px}}
+
 </style>
   </head>
   <body>
@@ -2244,372 +2255,373 @@ button{
     </div>
     <!-- NOTES PAD -->
     <div id="notesPadModal" class="modal" hidden>
-      <div class="modalbox">
+      <div class="modalbox notes-pad-box">
         <h2>📝 Notes Pad</h2>
-        <p>Save important points with date and time.</p>
-        <div class="field">
-          <label for="noteTitle">Heading (optional)</label>
-          <input id="noteTitle" maxlength="120" placeholder="Important reminder">
+        <div class="note-stamp">Date &amp; time: <strong id="noteDateTimeDisplay">—</strong> <span>(automatic)</span>
+      </div>
+      <div class="field">
+        <label for="noteTitle">Heading (optional)</label>
+        <input id="noteTitle" maxlength="120" placeholder="Important reminder">
+      </div>
+      <div class="field">
+        <label for="noteContent">Writing area</label>
+        <textarea id="noteContent" rows="13" placeholder="Write your important points here...">
+        </textarea>
+      </div>
+      <div class="note-pen-head">
+        <strong>✍ Pen / Handwriting</strong>
+        <span>Use finger or stylus</span>
+      </div>
+      <canvas id="notePenCanvas" width="1200" height="360" aria-label="Handwriting area">
+      </canvas>
+      <div class="modalbuttons note-pen-actions">
+        <button class="smallbtn" type="button" onclick="clearNotePen()">Clear handwriting</button>
+        <button class="smallbtn" type="button" onclick="undoNotePen()">Undo stroke</button>
+      </div>
+      <input id="noteEditId" type="hidden">
+      <div class="modalbuttons">
+        <button class="smallbtn" onclick="closeModal('notesPadModal')">Close</button>
+        <button class="smallbtn primary" id="noteSaveButton" onclick="saveNotePadEntry()">Save Note</button>
+      </div>
+      <hr>
+      <div class="field">
+        <label for="notesSearch">Search saved notes</label>
+        <input id="notesSearch" type="search" placeholder="Search heading or note..." oninput="renderNotesPad()">
+      </div>
+      <div id="notesPadList" aria-live="polite">
+      </div>
+    </div>
+  </div>
+  <!-- =======================================================
+  MEMORY
+  ======================================================= -->
+  <div
+    id="memoryModal"
+    class="modal"
+    hidden>
+    <div class="modalbox">
+      <h2>🖼 Memories</h2>
+      <div class="field">
+        <label>
+          Photograph / Camera
+        </label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <button type="button" onclick="document.getElementById('memoryCamera').click()">📷 Camera</button>
+          <button type="button" onclick="document.getElementById('memoryFile').click()">📁 Choose File</button>
         </div>
-        <div class="field">
-          <label for="noteContent">Your note</label>
-          <textarea id="noteContent" rows="5" placeholder="Write your important points here...">
-          </textarea>
+        <input
+        id="memoryCamera"
+        type="file"
+        accept="image/*"
+        capture="environment"
+        onchange="saveMemory(event)"
+        style="display:none;">
+        <input
+        id="memoryFile"
+        type="file"
+        accept="image/*,.jpg,.jpeg,.png,.webp,.heic,.heif"
+        onchange="saveMemory(event)"
+        style="display:none;">
+      </div>
+      <div
+        id="memoryGrid"
+        class="memorygrid">
+      </div>
+      <div class="modalbuttons">
+        <button
+          class="smallbtn"
+          onclick="closeModal('memoryModal')">
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+  <!-- =======================================================
+  HOUSEHOLD PURCHASE REGISTER
+  ======================================================= -->
+  <div id="householdModal" class="modal household-modal" hidden>
+    <div class="modalbox household-box">
+      <div class="household-hero">
+        <div class="household-hero-icon">🛒</div>
+        <div class="household-hero-copy">
+          <div class="household-eyebrow">HOME • SPENDING • PRICE TRACKER</div>
+          <h2>Household Register</h2>
+          <p>Keep every purchase organised and see how prices change over time.</p>
         </div>
-        <div class="formrow">
+        <button type="button" class="household-close" aria-label="Close household register" onclick="closeModal('householdModal')">✕</button>
+      </div>
+      <div class="household-section-heading">
+        <span class="household-step">01</span>
+        <div>
+          <h3>Add a purchase</h3>
+          <p>Save the details from your bill or receipt.</p>
+        </div>
+      </div>
+      <form id="purchaseForm" class="household-form" onsubmit="savePurchase(event)">
+        <div class="formrow household-grid-two">
           <div class="field">
-            <label for="noteDate">Date</label>
-            <input id="noteDate" type="date">
+            <label for="purchaseDate">Purchase date</label>
+            <input id="purchaseDate" type="date" required>
           </div>
           <div class="field">
-            <label for="noteTime">Time</label>
-            <input id="noteTime" type="time">
+            <label for="purchaseCategory">Category</label>
+            <select id="purchaseCategory" required>
+              <option value="Groceries">Groceries</option>
+              <option value="Medicines">Medicines</option>
+              <option value="Household">Household items</option>
+              <option value="Personal care">Personal care</option>
+              <option value="Other">Other</option>
+            </select>
           </div>
         </div>
-        <input id="noteEditId" type="hidden">
-        <div class="modalbuttons">
-          <button class="smallbtn" onclick="closeModal('notesPadModal')">Close</button>
-          <button class="smallbtn primary" id="noteSaveButton" onclick="saveNotePadEntry()">Save Note</button>
+        <div class="formrow household-grid-item">
+          <div class="field">
+            <label for="purchaseName">Item name / brand</label>
+            <input id="purchaseName" type="text" placeholder="e.g. Cooking oil, Brand / medicine name" required maxlength="120">
+          </div>
+          <div class="field">
+            <label for="purchaseQuantity">Quantity</label>
+            <input id="purchaseQuantity" type="number" min="0.001" step="any" value="1" required>
+          </div>
+          <div class="field">
+            <label for="purchaseUnit">Unit</label>
+            <select id="purchaseUnit">
+              <option>piece</option>
+              <option>kg</option>
+              <option>g</option>
+              <option>L</option>
+              <option>ml</option>
+              <option>pack</option>
+              <option>strip</option>
+              <option>tablet</option>
+              <option>box</option>
+              <option>dozen</option>
+            </select>
+          </div>
         </div>
-        <hr>
+        <div class="formrow household-grid-two">
+          <div class="field">
+            <label for="purchasePrice">Total paid (₹)</label>
+            <input id="purchasePrice" type="number" min="0" step="0.01" required placeholder="e.g. 170">
+          </div>
+          <div class="field">
+            <label for="purchaseShop">Shop / pharmacy (optional)</label>
+            <input id="purchaseShop" type="text" maxlength="120" placeholder="Store name">
+          </div>
+        </div>
         <div class="field">
-          <label for="notesSearch">Search saved notes</label>
-          <input id="notesSearch" type="search" placeholder="Search heading or note..." oninput="renderNotesPad()">
+          <label for="purchaseNotes">Notes (optional)</label>
+          <input id="purchaseNotes" type="text" maxlength="300" placeholder="Pack size, strength, discount, etc.">
         </div>
-        <div id="notesPadList" aria-live="polite">
+        <div class="field receipt-field">
+          <label for="purchaseReceipt">Receipt / bill (optional)</label>
+          <input id="purchaseReceipt" type="file" accept="image/*,application/pdf" capture="environment">
+          <small>Attach a photo or PDF of the bill. Maximum 8 MB.</small>
+          <div id="purchaseReceiptPreview" class="receipt-preview" aria-live="polite">No receipt attached</div>
+        </div>
+        <div class="household-form-actions">
+          <button type="submit" class="household-save">
+            <span>＋</span> Save purchase</button>
+            <button type="button" class="household-clear" onclick="resetPurchaseForm()">Clear form</button>
+          </div>
+          <p id="purchaseSaveStatus" class="household-save-status" role="status" aria-live="polite" style="display:none;">✓ Purchase saved successfully.</p>
+        </form>
+        <div class="household-section-divider">
+        </div>
+        <div class="household-section-heading household-history-heading">
+          <span class="household-step">02</span>
+          <div>
+            <h3>Purchase history</h3>
+            <p>Search past purchases and compare unit prices.</p>
+          </div>
+        </div>
+        <div class="formrow household-history-tools">
+          <div class="field">
+            <label for="purchaseSearch">Search item</label>
+            <input id="purchaseSearch" type="search" placeholder="Search groceries, medicine..." oninput="renderPurchases()">
+          </div>
+          <div class="field">
+            <label for="purchaseFilter">Category filter</label>
+            <select id="purchaseFilter" onchange="renderPurchases()">
+              <option value="">All categories</option>
+              <option>Groceries</option>
+              <option>Medicines</option>
+              <option>Household</option>
+              <option>Personal care</option>
+              <option>Other</option>
+            </select>
+          </div>
+        </div>
+        <div id="purchaseSummary" class="household-summary">
+        </div>
+        <div id="purchaseHistory" class="household-history">
+        </div>
+        <div class="household-footer">
+          <span>💡 Tip: use the same item name and unit each time for a meaningful price comparison.</span>
+          <button type="button" class="household-clear" onclick="closeModal('householdModal')">Close register</button>
         </div>
       </div>
     </div>
     <!-- =======================================================
-    MEMORY
+    MOOD
     ======================================================= -->
     <div
-      id="memoryModal"
+      id="moodModal"
       class="modal"
       hidden>
       <div class="modalbox">
-        <h2>🖼 Memories</h2>
-        <div class="field">
-          <label>
-            Photograph / Camera
-          </label>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <button type="button" onclick="document.getElementById('memoryCamera').click()">📷 Camera</button>
-            <button type="button" onclick="document.getElementById('memoryFile').click()">📁 Choose File</button>
-          </div>
-          <input
-          id="memoryCamera"
-          type="file"
-          accept="image/*"
-          capture="environment"
-          onchange="saveMemory(event)"
-          style="display:none;">
-          <input
-          id="memoryFile"
-          type="file"
-          accept="image/*,.jpg,.jpeg,.png,.webp,.heic,.heif"
-          onchange="saveMemory(event)"
-          style="display:none;">
-        </div>
+        <h2>Choose Mood</h2>
         <div
-          id="memoryGrid"
-          class="memorygrid">
+          style="
+          display:grid;
+          grid-template-columns:repeat(4,1fr);
+          gap:8px;
+          ">
+          <button class="smallbtn" onclick="setMood('😊')">😊</button>
+          <button class="smallbtn" onclick="setMood('😄')">😄</button>
+          <button class="smallbtn" onclick="setMood('🥰')">🥰</button>
+          <button class="smallbtn" onclick="setMood('😌')">😌</button>
+          <button class="smallbtn" onclick="setMood('🙂')">🙂</button>
+          <button class="smallbtn" onclick="setMood('😐')">😐</button>
+          <button class="smallbtn" onclick="setMood('😔')">😔</button>
+          <button class="smallbtn" onclick="setMood('😢')">😢</button>
+          <button class="smallbtn" onclick="setMood('😡')">😡</button>
+          <button class="smallbtn" onclick="setMood('🙏')">🙏</button>
+          <button class="smallbtn" onclick="setMood('❤️')">❤️</button>
+          <button class="smallbtn" onclick="setMood('⭐')">⭐</button>
         </div>
         <div class="modalbuttons">
           <button
             class="smallbtn"
-            onclick="closeModal('memoryModal')">
+            onclick="setMood('')">
+            Remove Mood
+          </button>
+          <button
+            class="smallbtn"
+            onclick="closeModal('moodModal')">
             Close
           </button>
         </div>
       </div>
     </div>
     <!-- =======================================================
-    HOUSEHOLD PURCHASE REGISTER
+    SETTINGS
     ======================================================= -->
-    <div id="householdModal" class="modal household-modal" hidden>
-      <div class="modalbox household-box">
-        <div class="household-hero">
-          <div class="household-hero-icon">🛒</div>
-          <div class="household-hero-copy">
-            <div class="household-eyebrow">HOME • SPENDING • PRICE TRACKER</div>
-            <h2>Household Register</h2>
-            <p>Keep every purchase organised and see how prices change over time.</p>
-          </div>
-          <button type="button" class="household-close" aria-label="Close household register" onclick="closeModal('householdModal')">✕</button>
-        </div>
-        <div class="household-section-heading">
-          <span class="household-step">01</span>
-          <div>
-            <h3>Add a purchase</h3>
-            <p>Save the details from your bill or receipt.</p>
-          </div>
-        </div>
-        <form id="purchaseForm" class="household-form" onsubmit="savePurchase(event)">
-          <div class="formrow household-grid-two">
-            <div class="field">
-              <label for="purchaseDate">Purchase date</label>
-              <input id="purchaseDate" type="date" required>
-            </div>
-            <div class="field">
-              <label for="purchaseCategory">Category</label>
-              <select id="purchaseCategory" required>
-                <option value="Groceries">Groceries</option>
-                <option value="Medicines">Medicines</option>
-                <option value="Household">Household items</option>
-                <option value="Personal care">Personal care</option>
-                <option value="Other">Other</option>
-              </select>
-            </div>
-          </div>
-          <div class="formrow household-grid-item">
-            <div class="field">
-              <label for="purchaseName">Item name / brand</label>
-              <input id="purchaseName" type="text" placeholder="e.g. Cooking oil, Brand / medicine name" required maxlength="120">
-            </div>
-            <div class="field">
-              <label for="purchaseQuantity">Quantity</label>
-              <input id="purchaseQuantity" type="number" min="0.001" step="any" value="1" required>
-            </div>
-            <div class="field">
-              <label for="purchaseUnit">Unit</label>
-              <select id="purchaseUnit">
-                <option>piece</option>
-                <option>kg</option>
-                <option>g</option>
-                <option>L</option>
-                <option>ml</option>
-                <option>pack</option>
-                <option>strip</option>
-                <option>tablet</option>
-                <option>box</option>
-                <option>dozen</option>
-              </select>
-            </div>
-          </div>
-          <div class="formrow household-grid-two">
-            <div class="field">
-              <label for="purchasePrice">Total paid (₹)</label>
-              <input id="purchasePrice" type="number" min="0" step="0.01" required placeholder="e.g. 170">
-            </div>
-            <div class="field">
-              <label for="purchaseShop">Shop / pharmacy (optional)</label>
-              <input id="purchaseShop" type="text" maxlength="120" placeholder="Store name">
-            </div>
-          </div>
-          <div class="field">
-            <label for="purchaseNotes">Notes (optional)</label>
-            <input id="purchaseNotes" type="text" maxlength="300" placeholder="Pack size, strength, discount, etc.">
-          </div>
-          <div class="field receipt-field">
-            <label for="purchaseReceipt">Receipt / bill (optional)</label>
-            <input id="purchaseReceipt" type="file" accept="image/*,application/pdf" capture="environment">
-            <small>Attach a photo or PDF of the bill. Maximum 8 MB.</small>
-            <div id="purchaseReceiptPreview" class="receipt-preview" aria-live="polite">No receipt attached</div>
-          </div>
-          <div class="household-form-actions">
-            <button type="submit" class="household-save">
-              <span>＋</span> Save purchase</button>
-              <button type="button" class="household-clear" onclick="resetPurchaseForm()">Clear form</button>
-            </div>
-            <p id="purchaseSaveStatus" class="household-save-status" role="status" aria-live="polite" style="display:none;">✓ Purchase saved successfully.</p>
-          </form>
-          <div class="household-section-divider">
-          </div>
-          <div class="household-section-heading household-history-heading">
-            <span class="household-step">02</span>
-            <div>
-              <h3>Purchase history</h3>
-              <p>Search past purchases and compare unit prices.</p>
-            </div>
-          </div>
-          <div class="formrow household-history-tools">
-            <div class="field">
-              <label for="purchaseSearch">Search item</label>
-              <input id="purchaseSearch" type="search" placeholder="Search groceries, medicine..." oninput="renderPurchases()">
-            </div>
-            <div class="field">
-              <label for="purchaseFilter">Category filter</label>
-              <select id="purchaseFilter" onchange="renderPurchases()">
-                <option value="">All categories</option>
-                <option>Groceries</option>
-                <option>Medicines</option>
-                <option>Household</option>
-                <option>Personal care</option>
-                <option>Other</option>
-              </select>
-            </div>
-          </div>
-          <div id="purchaseSummary" class="household-summary">
-          </div>
-          <div id="purchaseHistory" class="household-history">
-          </div>
-          <div class="household-footer">
-            <span>💡 Tip: use the same item name and unit each time for a meaningful price comparison.</span>
-            <button type="button" class="household-clear" onclick="closeModal('householdModal')">Close register</button>
-          </div>
-        </div>
-      </div>
-      <!-- =======================================================
-      MOOD
-      ======================================================= -->
-      <div
-        id="moodModal"
-        class="modal"
-        hidden>
-        <div class="modalbox">
-          <h2>Choose Mood</h2>
+    <div
+      id="settingsModal"
+      class="modal"
+      hidden>
+      <div class="modalbox">
+        <h2>⚙ Diary Settings</h2>
+        <h3>Page Design</h3>
+        <div class="designs">
           <div
-            style="
-            display:grid;
-            grid-template-columns:repeat(4,1fr);
-            gap:8px;
-            ">
-            <button class="smallbtn" onclick="setMood('😊')">😊</button>
-            <button class="smallbtn" onclick="setMood('😄')">😄</button>
-            <button class="smallbtn" onclick="setMood('🥰')">🥰</button>
-            <button class="smallbtn" onclick="setMood('😌')">😌</button>
-            <button class="smallbtn" onclick="setMood('🙂')">🙂</button>
-            <button class="smallbtn" onclick="setMood('😐')">😐</button>
-            <button class="smallbtn" onclick="setMood('😔')">😔</button>
-            <button class="smallbtn" onclick="setMood('😢')">😢</button>
-            <button class="smallbtn" onclick="setMood('😡')">😡</button>
-            <button class="smallbtn" onclick="setMood('🙏')">🙏</button>
-            <button class="smallbtn" onclick="setMood('❤️')">❤️</button>
-            <button class="smallbtn" onclick="setMood('⭐')">⭐</button>
+            class="design design-classic"
+            onclick="setDesign('classic')">
+            📖 Classic
           </div>
-          <div class="modalbuttons">
-            <button
-              class="smallbtn"
-              onclick="setMood('')">
-              Remove Mood
-            </button>
-            <button
-              class="smallbtn"
-              onclick="closeModal('moodModal')">
-              Close
-            </button>
+          <div
+            class="design design-vintage"
+            onclick="setDesign('vintage')">
+            🕰 Vintage
           </div>
-        </div>
-      </div>
-      <!-- =======================================================
-      SETTINGS
-      ======================================================= -->
-      <div
-        id="settingsModal"
-        class="modal"
-        hidden>
-        <div class="modalbox">
-          <h2>⚙ Diary Settings</h2>
-          <h3>Page Design</h3>
-          <div class="designs">
-            <div
-              class="design design-classic"
-              onclick="setDesign('classic')">
-              📖 Classic
-            </div>
-            <div
-              class="design design-vintage"
-              onclick="setDesign('vintage')">
-              🕰 Vintage
-            </div>
-            <div
-              class="design design-blue"
-              onclick="setDesign('blue')">
-              💙 Blue
-            </div>
-            <div
-              class="design design-green"
-              onclick="setDesign('green')">
-              🌿 Green
-            </div>
-            <div
-              class="design design-rose"
-              onclick="setDesign('rose')">
-              🌸 Rose
-            </div>
-            <div
-              class="design design-lavender"
-              onclick="setDesign('lavender')">
-              💜 Lavender
-            </div>
-            <div
-              class="design design-night"
-              onclick="setDesign('night')">
-              🌙 Night
-            </div>
+          <div
+            class="design design-blue"
+            onclick="setDesign('blue')">
+            💙 Blue
           </div>
-          <hr>
-          <div class="field">
-            <label>
-              Number of lines:
-              <span id="lineValue">
-              </span>
-            </label>
-            <input
-            id="lineRange"
-            type="range"
-            min="12"
-            max="45"
-            value="24"
-            oninput="changeLines(this.value)">
+          <div
+            class="design design-green"
+            onclick="setDesign('green')">
+            🌿 Green
           </div>
-          <div class="field">
-            <label>
-              Font size:
-              <span id="fontValue">
-              </span>
-            </label>
-            <input
-            id="fontRange"
-            type="range"
-            min="15"
-            max="24"
-            value="18"
-            oninput="changeFont(this.value)">
+          <div
+            class="design design-rose"
+            onclick="setDesign('rose')">
+            🌸 Rose
           </div>
-          <div class="field">
-            <label>
-              Line spacing:
-              <span id="spacingValue">
-              </span>
-            </label>
-            <input
-            id="spacingRange"
-            type="range"
-            min="28"
-            max="45"
-            value="34"
-            oninput="changeSpacing(this.value)">
+          <div
+            class="design design-lavender"
+            onclick="setDesign('lavender')">
+            💜 Lavender
           </div>
-          <div class="field">
-            <label>
-              Page width:
-              <span id="widthValue">
-              </span>
-            </label>
-            <input
-            id="widthRange"
-            type="range"
-            min="900"
-            max="1700"
-            value="1500"
-            oninput="changeWidth(this.value)">
-          </div>
-          <div class="modalbuttons">
-            <button
-              class="smallbtn"
-              onclick="closeModal('settingsModal')">
-              Close
-            </button>
+          <div
+            class="design design-night"
+            onclick="setDesign('night')">
+            🌙 Night
           </div>
         </div>
+        <hr>
+        <div class="field">
+          <label>
+            Number of lines:
+            <span id="lineValue">
+            </span>
+          </label>
+          <input
+          id="lineRange"
+          type="range"
+          min="12"
+          max="45"
+          value="24"
+          oninput="changeLines(this.value)">
+        </div>
+        <div class="field">
+          <label>
+            Font size:
+            <span id="fontValue">
+            </span>
+          </label>
+          <input
+          id="fontRange"
+          type="range"
+          min="15"
+          max="24"
+          value="18"
+          oninput="changeFont(this.value)">
+        </div>
+        <div class="field">
+          <label>
+            Line spacing:
+            <span id="spacingValue">
+            </span>
+          </label>
+          <input
+          id="spacingRange"
+          type="range"
+          min="28"
+          max="45"
+          value="34"
+          oninput="changeSpacing(this.value)">
+        </div>
+        <div class="field">
+          <label>
+            Page width:
+            <span id="widthValue">
+            </span>
+          </label>
+          <input
+          id="widthRange"
+          type="range"
+          min="900"
+          max="1700"
+          value="1500"
+          oninput="changeWidth(this.value)">
+        </div>
+        <div class="modalbuttons">
+          <button
+            class="smallbtn"
+            onclick="closeModal('settingsModal')">
+            Close
+          </button>
+        </div>
       </div>
-      <!-- =======================================================
-      DATABASE / APPLICATION
-      ======================================================= -->
-      <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-      <script>
+    </div>
+    <!-- =======================================================
+    DATABASE / APPLICATION
+    ======================================================= -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
 /* LOCAL-ONLY MODE: disable Supabase authentication and cloud sync */
 const DIARY_LOCAL_ONLY = true;
 
@@ -6994,40 +7006,31 @@ async function deletePurchase(id){
 
 
 /* NOTES PAD */
+let notePenReady=false,notePenDrawing=false,notePenLast=null,notePenUndoStack=[];
+function noteDateTimeNow(){const d=new Date();return d.toLocaleString(undefined,{year:"numeric",month:"short",day:"2-digit",hour:"2-digit",minute:"2-digit"});}
+function notePenCanvas(){return document.getElementById("notePenCanvas");}
+function setupNotePen(){const c=notePenCanvas();if(!c||notePenReady)return;const ctx=c.getContext("2d");ctx.lineWidth=4;ctx.lineCap="round";ctx.lineJoin="round";ctx.strokeStyle="#172b4d";
+ const point=e=>{const r=c.getBoundingClientRect();return{x:(e.clientX-r.left)*c.width/r.width,y:(e.clientY-r.top)*c.height/r.height};};
+ c.addEventListener("pointerdown",e=>{e.preventDefault();notePenUndoStack.push(c.toDataURL("image/png"));if(notePenUndoStack.length>20)notePenUndoStack.shift();notePenDrawing=true;notePenLast=point(e);c.setPointerCapture(e.pointerId);});
+ c.addEventListener("pointermove",e=>{if(!notePenDrawing)return;e.preventDefault();const q=point(e);ctx.beginPath();ctx.moveTo(notePenLast.x,notePenLast.y);ctx.lineTo(q.x,q.y);ctx.stroke();notePenLast=q;});
+ const stop=()=>{notePenDrawing=false;notePenLast=null;};c.addEventListener("pointerup",stop);c.addEventListener("pointercancel",stop);c.addEventListener("pointerleave",stop);notePenReady=true;}
+function clearNotePen(){const c=notePenCanvas();if(!c)return;notePenUndoStack.push(c.toDataURL("image/png"));const x=c.getContext("2d");x.clearRect(0,0,c.width,c.height);}
+function undoNotePen(){const c=notePenCanvas();if(!c||!notePenUndoStack.length)return;const src=notePenUndoStack.pop(),img=new Image();img.onload=()=>{const x=c.getContext("2d");x.clearRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);};img.src=src;}
+function clearNotePenCanvas(){const c=notePenCanvas();if(c)c.getContext("2d").clearRect(0,0,c.width,c.height);notePenUndoStack=[];}
+function setNotePenImage(data){clearNotePenCanvas();if(!data)return;const c=notePenCanvas(),img=new Image();img.onload=()=>c.getContext("2d").drawImage(img,0,0,c.width,c.height);img.src=data;}
 async function openNotesPad(){
-  const now=new Date();
-  document.getElementById("noteTitle").value="";
-  document.getElementById("noteContent").value="";
-  document.getElementById("noteDate").value=todayISO();
-  document.getElementById("noteTime").value=String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0");
-  document.getElementById("noteEditId").value="";
-  document.getElementById("noteSaveButton").textContent="Save Note";
-  document.getElementById("notesSearch").value="";
-  openModal("notesPadModal"); await renderNotesPad();
+ const now=new Date();document.getElementById("noteTitle").value="";document.getElementById("noteContent").value="";document.getElementById("noteDateTimeDisplay").textContent=noteDateTimeNow();document.getElementById("noteEditId").value="";document.getElementById("noteSaveButton").textContent="Save Note";document.getElementById("notesSearch").value="";setupNotePen();clearNotePenCanvas();openModal("notesPadModal");await renderNotesPad();
 }
 async function saveNotePadEntry(){
-  const title=document.getElementById("noteTitle").value.trim();
-  const content=document.getElementById("noteContent").value.trim();
-  const date=document.getElementById("noteDate").value||todayISO();
-  const time=document.getElementById("noteTime").value||"";
-  const editId=document.getElementById("noteEditId").value;
-  if(!content){alert("Please enter a note before saving.");return;}
-  const old=editId?await get("notes",Number(editId)):null;
-  const record={...(old||{}),title,content,date,time,created:old?.created||Date.now(),updated:Date.now()};
-  if(editId)record.id=Number(editId);
-  if(!record.sync_id)record.sync_id=diaryNewSyncId();
-  await put("notes",record); diaryTouchLocalMeta("notes",record);
-  document.getElementById("noteTitle").value="";document.getElementById("noteContent").value="";document.getElementById("noteEditId").value="";document.getElementById("noteSaveButton").textContent="Save Note";
-  await renderNotesPad(); if(typeof diaryScheduleSync==="function")diaryScheduleSync();
+ const title=document.getElementById("noteTitle").value.trim(),content=document.getElementById("noteContent").value.trim(),editId=document.getElementById("noteEditId").value;
+ const c=notePenCanvas(),blank=document.createElement("canvas");blank.width=c.width;blank.height=c.height;const drawing=c.toDataURL("image/png")===blank.toDataURL("image/png")?null:c.toDataURL("image/png");
+ if(!content&&!drawing){alert("Please write a note or add handwriting before saving.");return;}
+ const old=editId?await get("notes",Number(editId)):null;const record={...(old||{}),title,content,drawing,date:old?.date||todayISO(),time:old?.time||new Date().toTimeString().slice(0,5),created:old?.created||Date.now(),updated:Date.now()};
+ if(editId)record.id=Number(editId);if(!record.sync_id)record.sync_id=diaryNewSyncId();await put("notes",record);diaryTouchLocalMeta("notes",record);
+ document.getElementById("noteTitle").value="";document.getElementById("noteContent").value="";document.getElementById("noteEditId").value="";document.getElementById("noteDateTimeDisplay").textContent=noteDateTimeNow();document.getElementById("noteSaveButton").textContent="Save Note";clearNotePenCanvas();await renderNotesPad();if(typeof diaryScheduleSync==="function")diaryScheduleSync();
 }
-async function renderNotesPad(){
-  const host=document.getElementById("notesPadList");if(!host)return;
-  const q=(document.getElementById("notesSearch")?.value||"").trim().toLowerCase();
-  const all=(await getAll("notes")).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))||String(b.time||"").localeCompare(String(a.time||"")));
-  const rows=all.filter(r=>!q||(r.title||"").toLowerCase().includes(q)||(r.content||"").toLowerCase().includes(q));
-  host.innerHTML=rows.length?rows.map(r=>`<article style="border:1px solid #d8c9b4;border-radius:10px;padding:12px;margin:10px 0;background:#fffdf8"><b>${escapeHTML(r.title||"Important note")}</b><small style="display:block;color:#76634f">${escapeHTML(r.date||"")} ${escapeHTML(r.time||"")}</small><div style="white-space:pre-wrap;margin:8px 0">${escapeHTML(r.content||"")}</div><div class="modalbuttons"><button class="smallbtn" onclick="editNotePadEntry(${Number(r.id)})">Edit</button><button class="smallbtn" onclick="deleteNotePadEntry(${Number(r.id)})">Delete</button></div></article>`).join(""):'<p>No saved notes found.</p>';
-}
-async function editNotePadEntry(id){const r=await get("notes",Number(id));if(!r)return;document.getElementById("noteTitle").value=r.title||"";document.getElementById("noteContent").value=r.content||"";document.getElementById("noteDate").value=r.date||todayISO();document.getElementById("noteTime").value=r.time||"";document.getElementById("noteEditId").value=String(r.id);document.getElementById("noteSaveButton").textContent="Update Note";}
+async function renderNotesPad(){const host=document.getElementById("notesPadList");if(!host)return;const q=(document.getElementById("notesSearch")?.value||"").trim().toLowerCase();const all=(await getAll("notes")).sort((a,b)=>(b.updated||b.created||0)-(a.updated||a.created||0));const rows=all.filter(r=>!q||(r.title||"").toLowerCase().includes(q)||(r.content||"").toLowerCase().includes(q));host.innerHTML=rows.length?rows.map(r=>`<article style="border:1px solid #d8c9b4;border-radius:10px;padding:12px;margin:10px 0;background:#fffdf8"><b>${escapeHTML(r.title||"Important note")}</b><small style="display:block;color:#76634f">${escapeHTML(r.date||"")} ${escapeHTML(r.time||"")}</small><div style="white-space:pre-wrap;margin:8px 0">${escapeHTML(r.content||"")}</div>${r.drawing?`<img alt="Handwritten note" src="${r.drawing}" style="display:block;max-width:100%;max-height:180px;border:1px solid #ddd;background:white;border-radius:6px;margin:8px 0">`:""}<div class="modalbuttons"><button class="smallbtn" onclick="editNotePadEntry(${Number(r.id)})">Edit</button><button class="smallbtn" onclick="deleteNotePadEntry(${Number(r.id)})">Delete</button></div></article>`).join(""):'<p>No saved notes found.</p>';}
+async function editNotePadEntry(id){const r=await get("notes",Number(id));if(!r)return;document.getElementById("noteTitle").value=r.title||"";document.getElementById("noteContent").value=r.content||"";document.getElementById("noteDateTimeDisplay").textContent=(r.date||"")+" "+(r.time||"")+" (original entry time)";document.getElementById("noteEditId").value=String(r.id);document.getElementById("noteSaveButton").textContent="Update Note";setupNotePen();setNotePenImage(r.drawing||null);}
 async function deleteNotePadEntry(id){if(!confirm("Delete this note?"))return;const r=await get("notes",Number(id));if(r?.sync_id&&typeof diaryAddTombstone==="function")diaryAddTombstone("note",r.sync_id);await deleteRecord("notes",Number(id));await renderNotesPad();if(typeof diaryScheduleSync==="function")diaryScheduleSync();}
 
 /* =========================================================
@@ -8190,8 +8193,8 @@ start().then(() => {
 });
 
 </script>
-      <script src="./payment.js"></script>
-      <script>
+    <script src="./payment.js"></script>
+    <script>
 
 /* PATCH: Separate Draw & Sketch module logic. Uses existing IndexedDB settings store. */
 let dmCanvas=null,dmCtx=null,dmTool='brush',dmDrawing=false,dmStart=null,dmLast=null;
@@ -8305,5 +8308,5 @@ function openPaymentsRegister(){
   retry();
 }
 </script>
-    </body>
-  </html>
+  </body>
+</html>
